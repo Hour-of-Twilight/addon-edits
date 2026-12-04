@@ -8,6 +8,9 @@
 #   mainFolder the folder that identifies this addon. Must be one of `folders`.
 #   folders    every folder that ships in the zip. Order does not matter.
 #   asset      optional, the zip file name. Defaults to "<mainFolder>.zip".
+#   hotMcp     optional, the hot-addon-mcp version this pack was last reviewed with. When the MCP
+#              gets a newer version, packs on an older one should be re-scanned for new checks.
+#              Not read by the build.
 
 addons:
   - id: elvui
@@ -81,5 +84,6 @@ addons:
     summary: The Bejeweled minigame, playable in game.
     website: https://github.com/Hour-of-Twilight/addon-edits
     mainFolder: Bejeweled
+    hotMcp: 0.4.1
     folders:
       - Bejeweled

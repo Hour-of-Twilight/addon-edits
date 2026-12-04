@@ -9240,7 +9240,10 @@ local function S(i, t, l, o)
     elseif (t == "PLAYER_MONEY") then
         e:UpdateFlightTimes()
     elseif (t == "VARIABLES_LOADED") then
-        e:VariablesLoaded()
+        -- HoT: VARIABLES_LOADED can fire more than once (settings sync); VariablesLoaded clears itself after the first run
+        if e.VariablesLoaded then
+            e:VariablesLoaded()
+        end
     elseif (t == "PLAYER_LEAVING_WORLD") then
         i.switchingZones = true
     elseif (t == "PLAYER_ENTERING_WORLD") and not e.loggedIn then
