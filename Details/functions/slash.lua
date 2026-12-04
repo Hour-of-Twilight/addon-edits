@@ -1122,7 +1122,9 @@ Damage Update Status: @INSTANCEDAMAGESTATUS
 				end
 			end
 		end
-		print(GetCoinText(c))
+		if (type (GetUnitSubclass) ~= "function") then -- HoT: no money on Hour of Twilight; don't print a gold total
+			print(GetCoinText(c))
+		end
 
 		--sell green equip
 		local c, i, n, v = 0
@@ -1267,9 +1269,10 @@ Damage Update Status: @INSTANCEDAMAGESTATUS
 
 	elseif (msg == "q") then
 
-		local myframe = TestFrame
+		-- HoT: "TestFrame" is a frame in HoT's UI; use a Details-specific name so this debug command can't replace it
+		local myframe = DetailsSlashTestFrame
 		if (not myframe) then
-			myframe = TestFrame or CreateFrame ("Frame", "TestFrame", UIParent)
+			myframe = DetailsSlashTestFrame or CreateFrame ("Frame", "DetailsSlashTestFrame", UIParent)
 			myframe:SetPoint ("CENTER", UIParent, "CENTER")
 			myframe:SetSize (300, 300)
 			myframe.texture = myframe:CreateTexture (nil, "overlay")

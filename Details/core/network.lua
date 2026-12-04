@@ -339,8 +339,26 @@ function _detalhes.network.Cloud_Equalize (player, realm, core_version, data)
 	end
 end
 
+-- HoT: UnitIsGroupLeader doesn't exist in 3.3.5; raid leader is rank 2 in the raid roster, else the party leader
+local function IsGroupLeader (player)
+	if (UnitIsGroupLeader) then
+		return UnitIsGroupLeader (player)
+	end
+	local numRaid = GetNumRaidMembers()
+	if (numRaid > 0) then
+		for i = 1, numRaid do
+			local name, rank = GetRaidRosterInfo (i)
+			if (name == player) then
+				return rank == 2
+			end
+		end
+		return false
+	end
+	return UnitIsPartyLeader (player)
+end
+
 function _detalhes.network.Wipe_Call (player, realm, core_version, ...)
-	if (UnitIsGroupLeader (player)) then
+	if (IsGroupLeader (player)) then
 		if (UnitIsInMyGuild (player)) then
 			_detalhes:CallWipe()
 		end

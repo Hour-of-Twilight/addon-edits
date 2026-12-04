@@ -3306,7 +3306,7 @@ function atributo_damage:ToolTip_Enemies (instancia, numero, barra, keydown)
 		local player = tooltip_temp_table [o][1]
 		local total = tooltip_temp_table [o][2]
 		local player_name = _detalhes:GetOnlyName (player:name())
-		local player_sub = HoT_Tools.check_subclass_by_aura(player_name)
+		local player_sub = HoT_Tools:check_subclass_by_aura(player_name) -- HoT: was a "." call, so it always checked your own archetype
 
 		GameCooltip:AddLine (player_name .. " ", FormatTooltipNumber (_, total) .." (" .. _cstr ("%.1f", (total / damage_taken) * 100) .. "%)")
 

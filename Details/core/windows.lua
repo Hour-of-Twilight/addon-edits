@@ -2376,9 +2376,23 @@ local _utf8sub = string.utf8sub
 
 			panel.buttons = {}
 
-			for index, class_name in ipairs (CLASS_SORT_ORDER) do
+			-- HoT: classless; list Timewalker and the six archetypes (with their icons) instead of the WotLK classes.
+			-- Their colours live in the same class_colors table and are what the bars use (Libs/HoT_Tools).
+			local IS_HOT = type (GetUnitSubclass) == "function"
+			local class_list = CLASS_SORT_ORDER
+			if (IS_HOT) then
+				class_list = HoT_Tools.HOT_TOKENS
+				HoT_Tools:EnsureDetailsColors()
+			end
 
-				local icon = gump:CreateImage (upper_panel, [[Interface\Glues\CHARACTERCREATE\UI-CHARACTERCREATE-CLASSES]], 32, 32, nil, CLASS_ICON_TCOORDS [class_name], "icon_" .. class_name)
+			for index, class_name in ipairs (class_list) do
+
+				local icon
+				if (IS_HOT and GetTimewalkerSubclassIcon) then
+					icon = gump:CreateImage (upper_panel, GetTimewalkerSubclassIcon (HoT_Tools.ARCHETYPE_IDS [class_name] or 12), 32, 32, nil, {0.08, 0.92, 0.08, 0.92}, "icon_" .. class_name)
+				else
+					icon = gump:CreateImage (upper_panel, [[Interface\Glues\CHARACTERCREATE\UI-CHARACTERCREATE-CLASSES]], 32, 32, nil, CLASS_ICON_TCOORDS [class_name], "icon_" .. class_name)
+				end
 
 				if (index%2 ~= 0) then
 					icon:SetPoint (10, y)
@@ -2406,6 +2420,9 @@ local _utf8sub = string.utf8sub
 
 		end
 
+		if (type (GetUnitSubclass) == "function") then
+			HoT_Tools:EnsureDetailsColors() -- HoT: a profile change may have swapped the colour table
+		end
 		for class, button in pairs (_G.DetailsClassColorManager.buttons) do
 			button.my_texture:SetVertexColor (unpack (_detalhes.class_colors [class]))
 		end

@@ -63,6 +63,7 @@ addons:
     summary: Damage, healing and threat meter with encounter plugins.
     website: https://github.com/Hour-of-Twilight/addon-edits
     mainFolder: Details
+    hotMcp: 0.4.1
     folders:
       - Details
       - Details_3DModelsPaths

@@ -1371,10 +1371,14 @@ do
 		end
 
 		--> Install
-		local install = _detalhes:InstallPlugin ("STATUSBAR", Loc ["STRING_PLUGIN_GOLD"], "Interface\\Icons\\INV_Ore_Gold_01", PGold, "DETAILS_STATUSBAR_PLUGIN_PGold")
-		if (type (install) == "table" and install.error) then
-			print (install.errortext)
-			return
+		-- HoT: players have no money on Hour of Twilight; the Gold plugin isn't offered there. Status bar slots
+		-- saved with it fall back to their default plugin (classes/classe_instancia.lua).
+		if (type (GetUnitSubclass) ~= "function") then
+			local install = _detalhes:InstallPlugin ("STATUSBAR", Loc ["STRING_PLUGIN_GOLD"], "Interface\\Icons\\INV_Ore_Gold_01", PGold, "DETAILS_STATUSBAR_PLUGIN_PGold")
+			if (type (install) == "table" and install.error) then
+				print (install.errortext)
+				return
+			end
 		end
 
 end
