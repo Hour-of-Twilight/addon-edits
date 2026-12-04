@@ -24,8 +24,14 @@ local MICRO_BUTTONS = {
 	"HelpMicroButton"
 }
 
+-- HoT: Gem Sockets micro button, right after the Spellbook (HoT's order). Found by name, not a fixed index.
 if GemSocketMicroButton then
-	tinsert(MICRO_BUTTONS, 3, "GemSocketMicroButton")
+	for i = 1, #MICRO_BUTTONS do
+		if MICRO_BUTTONS[i] == "SpellbookMicroButton" then
+			tinsert(MICRO_BUTTONS, i + 1, "GemSocketMicroButton")
+			break
+		end
+	end
 end
 
 local function onEnter(button)
@@ -118,6 +124,9 @@ function AB:UpdateMicroPositionDimensions()
 
 		button:Size(self.db.microbar.buttonSize, self.db.microbar.buttonSize * 1.4)
 		button:ClearAllPoints()
+		-- HoT: HoT's XML hides the PvP button (Gem Sockets took its place in the default bar); this bar sizes
+		-- itself from its button list, so it keeps PvP and shows it instead of leaving an empty slot
+		if button == PVPMicroButton then button:Show() end
 
 		if prevButton == ElvUI_MicroBar then
 			button:Point("TOPLEFT", prevButton, "TOPLEFT", offset, -offset)

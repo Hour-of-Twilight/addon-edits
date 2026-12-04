@@ -64,8 +64,16 @@ local function Update(self, event, unit)
     local status
     if UnitIsPlayer(unit) then
         local _, class = UnitClass(unit)
+        if oUF.HoTClassToken then class = oUF.HoTClassToken(unit) or class end -- HoT: archetype
         local coords = CLASS_ICON_TCOORDS[class]
-        if coords then
+        -- HoT: archetype icon (CLASS_ICON_TCOORDS points every HoT token at the warrior icon)
+        local hotIcon = oUF.HoTArchetypeIcon and oUF.HoTArchetypeIcon(class)
+        if hotIcon then
+            element:SetTexture(hotIcon)
+            element:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            element:Show()
+            status = class
+        elseif coords then
             element:SetTexture(CLASS_ICON_PATH)
             element:SetTexCoord(coords[1] / 512, coords[2] / 512, coords[3] / 512, coords[4] / 512)
             element:Show()
@@ -97,6 +105,7 @@ local function Enable(self)
         element.ForceUpdate = ForceUpdate
 
         self:RegisterEvent('UNIT_NAME_UPDATE', Path)
+        self:RegisterEvent('UNIT_LEVEL', Path) -- HoT: the archetype arrives with UNIT_LEVEL
 
         return true
     end
@@ -108,6 +117,7 @@ local function Disable(self)
         element:Hide()
 
         self:UnregisterEvent('UNIT_NAME_UPDATE', Path)
+        self:UnregisterEvent('UNIT_LEVEL', Path) -- HoT
     end
 end
 

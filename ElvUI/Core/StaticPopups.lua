@@ -291,12 +291,12 @@ E.PopupDialogs.DELETE_GRAYS = {
 	button2 = NO,
 	OnAccept = function() Bags:VendorGrays(true) end,
 	OnShow = function(self)
-		MoneyFrame_Update(self.moneyFrame, E.PopupDialogs.DELETE_GRAYS.Money)
+		if self.moneyFrame then MoneyFrame_Update(self.moneyFrame, E.PopupDialogs.DELETE_GRAYS.Money) end
 	end,
 	timeout = 4,
 	whileDead = 1,
 	hideOnEscape = false,
-	hasMoneyFrame = 1
+	hasMoneyFrame = (type(GetUnitSubclass) ~= "function") and 1 or nil -- HoT: no money on Hour of Twilight
 }
 
 E.PopupDialogs.BUY_BANK_SLOT = {
@@ -305,9 +305,9 @@ E.PopupDialogs.BUY_BANK_SLOT = {
 	button2 = NO,
 	OnAccept = PurchaseSlot,
 	OnShow = function(self)
-		MoneyFrame_Update(self.moneyFrame, GetBankSlotCost())
+		if self.moneyFrame then MoneyFrame_Update(self.moneyFrame, GetBankSlotCost()) end
 	end,
-	hasMoneyFrame = 1,
+	hasMoneyFrame = (type(GetUnitSubclass) ~= "function") and 1 or nil, -- HoT: no money (bank slots cost 0)
 	hideOnEscape = 1
 }
 

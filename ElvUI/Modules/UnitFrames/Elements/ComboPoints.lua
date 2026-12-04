@@ -9,6 +9,44 @@ local GetShapeshiftForm = GetShapeshiftForm
 local UnitHasVehicleUI = UnitHasVehicleUI
 local MAX_COMBO_POINTS = MAX_COMBO_POINTS
 
+--[[ HoT: every player can have combo points, they belong to the player (GetComboPoints("player") whatever is
+	targeted), and HoT's Settings > HoT UI > "Combo Point Frame" (cvar comboPointAnchor) puts them on the player or
+	the target frame. ElvUI's combo bar is built on the target frame; with "Player" it is moved to the player frame
+	(unless the player detached it in ElvUI's options, which is left alone). ]]
+local IS_HOT = type(GetUnitSubclass) == "function"
+
+function UF:HoT_ComboOnPlayer()
+	if not IS_HOT then return false end
+	local ok, v = pcall(GetCVar, "comboPointAnchor")
+	return not (ok and type(v) == "string" and v:lower() == "target")
+end
+
+do
+	-- Re-lay out the target frame (which owns the combo bar) when the setting changes. HoT's Settings window may
+	-- save the cvar without HOT_COMBO_POINT_ANCHOR, or after it, so also check on CVAR_UPDATE and when the window
+	-- closes; the check runs a moment later and only updates when the placement actually changed.
+	local function check()
+		local target = _G.ElvUF_Target
+		if not (target and target.db and target.db.combobar and UF.CreateAndUpdateUF) then return end
+		local wanted = (not target.db.combobar.detachFromFrame) and UF:HoT_ComboOnPlayer() or nil
+		if wanted ~= target.HoT_COMBO_ON_PLAYER then
+			UF:CreateAndUpdateUF("target") -- waits for combat to end by itself
+			if target.ComboPoints and target.ComboPoints.ForceUpdate and not InCombatLockdown() then
+				target.ComboPoints:ForceUpdate() -- show the current points in the new place right away
+			end
+		end
+	end
+	local function queue()
+		if IS_HOT then E:Delay(0.2, check) end
+	end
+
+	local anchorWatcher = CreateFrame("Frame")
+	pcall(anchorWatcher.RegisterEvent, anchorWatcher, "HOT_COMBO_POINT_ANCHOR")
+	anchorWatcher:RegisterEvent("CVAR_UPDATE")
+	anchorWatcher:SetScript("OnEvent", queue)
+	if DHOptionsFrame then DHOptionsFrame:HookScript("OnHide", queue) end
+end
+
 local CombobarDetached
 function UF:CombobarDetachedUpdate()
 	if E.myclass ~= "DRUID" then return end
@@ -104,7 +142,11 @@ function UF:Configure_ComboPoints(frame)
 	--We don't want to modify the original frame.CLASSBAR_WIDTH value, as it bugs out when the classbar gains more buttons
 	local CLASSBAR_WIDTH = frame.CLASSBAR_WIDTH
 
-	if frame.USE_MINI_CLASSBAR and not frame.CLASSBAR_DETACHED then
+	if frame.HoT_COMBO_ON_PLAYER then
+		-- HoT: on the player frame: as wide as the player frame's own bars
+		local player = _G.ElvUF_Player
+		CLASSBAR_WIDTH = (player and player.CLASSBAR_WIDTH) or CLASSBAR_WIDTH
+	elseif frame.USE_MINI_CLASSBAR and not frame.CLASSBAR_DETACHED then
 		CLASSBAR_WIDTH = CLASSBAR_WIDTH * (frame.MAX_CLASS_BAR - 1) / frame.MAX_CLASS_BAR
 	elseif frame.CLASSBAR_DETACHED then
 		CLASSBAR_WIDTH = db.combobar.detachedWidth - ((frame.BORDER + frame.SPACING) * 2)
@@ -163,7 +205,20 @@ function UF:Configure_ComboPoints(frame)
 		ComboPoints[i]:Show()
 	end
 
-	if frame.USE_MINI_CLASSBAR and not frame.CLASSBAR_DETACHED then
+	if frame.HoT_COMBO_ON_PLAYER and _G.ElvUF_Player then
+		-- HoT: "Combo Point Frame" = Player: show them just below the player frame (shown without a target)
+		local player = _G.ElvUF_Player
+		ComboPoints:ClearAllPoints()
+		ComboPoints:Point("TOP", player, "BOTTOM", 0, -(frame.BORDER + frame.SPACING * 3))
+		ComboPoints:SetParent(player)
+		ComboPoints:SetFrameStrata("LOW")
+		ComboPoints:SetFrameLevel(player:GetFrameLevel() + 10)
+
+		if ComboPoints.Holder and ComboPoints.Holder.mover then
+			ComboPoints.Holder.mover:SetScale(0.0001)
+			ComboPoints.Holder.mover:SetAlpha(0)
+		end
+	elseif frame.USE_MINI_CLASSBAR and not frame.CLASSBAR_DETACHED then
 		ComboPoints:ClearAllPoints()
 		ComboPoints:SetPoint("CENTER", frame.Health.backdrop, "TOP", 0, 0)
 
@@ -260,16 +315,21 @@ function UF:UpdateComboDisplay(event, unit)
 	if db.combobar.enable then
 		local inVehicle = UnitHasVehicleUI("player") or UnitHasVehicleUI("vehicle")
 
-		if not inVehicle and E.myclass ~= "ROGUE" and (E.myclass ~= "DRUID" or (E.myclass == "DRUID" and GetShapeshiftForm() ~= 3)) then
+		-- HoT: every player can have combo points (no Rogue / cat Druid check)
+		if not IS_HOT and not inVehicle and E.myclass ~= "ROGUE" and (E.myclass ~= "DRUID" or (E.myclass == "DRUID" and GetShapeshiftForm() ~= 3)) then
 			element:Hide()
 			UF.ToggleResourceBar(element)
 		else
 			local cp
 			if inVehicle then
 				cp = GetComboPoints("vehicle", "target")
+			elseif IS_HOT then
+				cp = GetComboPoints("player") or 0 -- HoT: the player's combo points, whatever is targeted
 			else
 				cp = GetComboPoints("player", "target")
 			end
+			-- HoT: on the target frame (Combo Point Frame = Target), nothing while there is no target
+			if IS_HOT and not inVehicle and not self.HoT_COMBO_ON_PLAYER and not UnitExists("target") then cp = 0 end
 
 			local custom_backdrop = UF.db.colors.customclasspowerbackdrop and UF.db.colors.classpower_backdrop
 			if cp == 0 and db.combobar.autoHide then

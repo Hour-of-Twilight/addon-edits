@@ -245,7 +245,7 @@ function B:EnhanceColorPicker()
 	b:Point("TOP", ColorPPCopy, "BOTTOMRIGHT", 0, -7)
 
 	b:SetScript("OnClick", function()
-		local color = E.myclass == "PRIEST" and E.PriestColors or (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[E.myclass] or RAID_CLASS_COLORS[E.myclass])
+		local color = E:MyClassColor() -- HoT: archetype
 		ColorPickerFrame:SetColorRGB(color.r, color.g, color.b)
 		ColorSwatch:SetTexture(color.r, color.g, color.b)
 		if ColorPickerFrame.hasOpacity then

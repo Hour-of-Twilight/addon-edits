@@ -11,7 +11,7 @@ local HasPetUI = HasPetUI
 local UnitLevel = UnitLevel
 
 function mod:PetExperienceBar_Update(event)
-	if E.myclass ~= "HUNTER" or not mod.db.petExperience.enable then return end
+	if (E.myclass ~= "HUNTER" and type(GetUnitSubclass) ~= "function") --[[ HoT: any player can have a hunter-style pet ]] or not mod.db.petExperience.enable then return end
 
 	local bar = self.petExpBar
 	local _, hunterPet = HasPetUI()
@@ -75,7 +75,7 @@ function mod:PetExperienceBar_OnClick()
 end
 
 function mod:PetExperienceBar_UpdateDimensions()
-	if E.myclass ~= "HUNTER" then return end
+	if (E.myclass ~= "HUNTER" and type(GetUnitSubclass) ~= "function") --[[ HoT: any player can have a hunter-style pet ]] then return end
 
 	self.petExpBar:Size(self.db.petExperience.width, self.db.petExperience.height)
 	self.petExpBar:SetAlpha(self.db.petExperience.mouseover and 0 or 1)
@@ -95,7 +95,7 @@ function mod:PetExperienceBar_UpdateDimensions()
 end
 
 function mod:PetExperienceBar_Toggle()
-	if E.myclass ~= "HUNTER" then return end
+	if (E.myclass ~= "HUNTER" and type(GetUnitSubclass) ~= "function") --[[ HoT: any player can have a hunter-style pet ]] then return end
 
 	if self.db.petExperience.enable then
 		self.petExpBar.eventFrame:RegisterEvent("UNIT_PET")
@@ -117,7 +117,7 @@ function mod:PetExperienceBar_Toggle()
 end
 
 function mod:PetExperienceBar_Load()
-	if E.myclass ~= "HUNTER" then return end
+	if (E.myclass ~= "HUNTER" and type(GetUnitSubclass) ~= "function") --[[ HoT: any player can have a hunter-style pet ]] then return end
 
 	self.petExpBar = self:CreateBar("ElvUI_PetExperienceBar", self.PetExperienceBar_OnEnter, self.PetExperienceBar_OnClick, "LEFT", LeftChatPanel, "RIGHT", -E.Border + E.Spacing*3, 0)
 	self.petExpBar.statusBar:SetStatusBarColor(1, 1, 0.41, 0.8)

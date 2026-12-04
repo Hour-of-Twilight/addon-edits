@@ -9,6 +9,24 @@ local tinsert, wipe = tinsert, wipe
 local CreateFrame = CreateFrame
 local GetSpellInfo = GetSpellInfo
 
+-- HoT: classless. A Timewalker has no class buff list, so use the buffs from every class's list that you know
+-- (GetSpellInfo(name) is nil for spells not in your spellbook). Stock spells only.
+function UF:HoT_KnownBuffWatch()
+	local known = {}
+	if type(GetUnitSubclass) ~= "function" then return known end
+	for class, list in pairs(E.global.unitframe.buffwatch or {}) do
+		if class ~= "PET" and type(list) == "table" then
+			for spellID, value in pairs(list) do
+				local name = GetSpellInfo(spellID)
+				if name and GetSpellInfo(name) then
+					known[spellID] = value
+				end
+			end
+		end
+	end
+	return known
+end
+
 function UF:Construct_AuraWatch(frame)
 	local auras = CreateFrame("Frame", nil, frame)
 	auras:SetFrameLevel(frame.RaisedElementParent:GetFrameLevel() + 10)
@@ -80,7 +98,7 @@ function UF:UpdateAuraWatch(frame, petOverride, db)
 			tinsert(buffs, value)
 		end
 	else
-		local buffWatch = not db.profileSpecific and (E.global.unitframe.buffwatch[E.myclass] or {}) or (E.db.unitframe.filters.buffwatch or {})
+		local buffWatch = not db.profileSpecific and (E.global.unitframe.buffwatch[E.myclass] or UF:HoT_KnownBuffWatch()) or (E.db.unitframe.filters.buffwatch or {})
 		for _, value in pairs(buffWatch) do
 			tinsert(buffs, value)
 		end

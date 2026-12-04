@@ -200,6 +200,20 @@ local PAPERDOLL_STATINFO = {
 		updateFunc = function(statFrame, unit) module:SetStat(statFrame, unit, 5) end
 	},
 
+	-- HoT: "Custom Stats", as in HoT's character window (PLAYERSTAT_HOT_STATS)
+	["HOT_MAGIC_FIND"] = {
+		updateFunc = function(statFrame) module:HoT_SetCustomStat(statFrame, MAGIC_FIND, GetMagicFind and GetMagicFind() or 0, MAGIC_FIND_TOOLTIP, "%d") end
+	},
+	["HOT_HEALTH_LEECH"] = {
+		updateFunc = function(statFrame) module:HoT_SetCustomStat(statFrame, HEALTH_LEECH, GetHealthLeech and GetHealthLeech() or 0, HEALTH_LEECH_TOOLTIP, "%.2f") end
+	},
+	["HOT_MANA_LEECH"] = {
+		updateFunc = function(statFrame) module:HoT_SetCustomStat(statFrame, MANA_LEECH, GetManaLeech and GetManaLeech() or 0, MANA_LEECH_TOOLTIP, "%.2f") end
+	},
+	["HOT_HEALTH_REGEN"] = {
+		updateFunc = function(statFrame) module:HoT_SetHealthRegen(statFrame) end
+	},
+
 	["MELEE_DAMAGE"] = {
 		updateFunc = function(statFrame, unit) PaperDollFrame_SetDamage(statFrame, unit) end,
 		updateFunc2 = function(statFrame) CharacterDamageFrame_OnEnter(statFrame) end
@@ -367,6 +381,16 @@ local PAPERDOLL_STATCATEGORIES = {
 			"NATURE",
 			"SHADOW"
 		}
+	},
+	-- HoT: HoT's "Custom Stats" category (title from PLAYERSTAT_HOT_STATS)
+	["HOT_STATS"] = {
+		id = 8,
+		stats = {
+			"HOT_MAGIC_FIND",
+			"HOT_HEALTH_LEECH",
+			"HOT_MANA_LEECH",
+			"HOT_HEALTH_REGEN"
+		}
 	}
 }
 
@@ -379,6 +403,11 @@ local PAPERDOLL_STATCATEGORY_DEFAULTORDER = {
 	"DEFENSES",
 	"RESISTANCE"
 }
+
+-- HoT: show HoT's Custom Stats category (a saved order without it falls back to this default order)
+if type(GetMagicFind) == "function" and PLAYERSTAT_HOT_STATS then
+	tinsert(PAPERDOLL_STATCATEGORY_DEFAULTORDER, "HOT_STATS")
+end
 
 local PETPAPERDOLL_STATCATEGORY_DEFAULTORDER = {
 	"BASE_STATS",
@@ -426,7 +455,11 @@ function module:PaperDollFrame_SetLevel()
 	local classColor = RAID_CLASS_COLORS[E.myclass]
 	local classColorString = format("FF%02x%02x%02x", classColor.r*255, classColor.g*255, classColor.b*255)
 
-	if specName == NONE then
+	if type(GetOurItemLevel) == "function" and type(GetUnitSubclass) == "function" and GetTimewalkerSubclassStr then
+		-- HoT: the level line shows item level (capped at 300) and archetype, as HoT's character window does
+		local itemLevel = math.min(math.floor(GetOurItemLevel() or 0), 300)
+		CharacterLevelText:SetFormattedText(PLAYER_LEVEL, itemLevel, UnitRace("player"), GetTimewalkerSubclassStr(GetUnitSubclass("player")))
+	elseif specName == NONE then
 		CharacterLevelText:SetFormattedText(_PLAYER_LEVEL_NO_SPEC, E.mylevel, classColorString, E.myLocalizedClass)
 	else
 		CharacterLevelText:SetFormattedText(_PLAYER_LEVEL, E.mylevel, classColorString, specName, E.myLocalizedClass)
@@ -803,6 +836,38 @@ function module:SetLabelAndText(statFrame, label, text, isPercentage)
 	end
 end
 
+-- HoT: Custom Stats rows, shown like HoT's character window (percentages green when positive, red when negative)
+function module:HoT_SetCustomStat(statFrame, label, value, tooltip, fmt)
+	local text = format(fmt.."%%", value)
+	statFrame.Label:SetFormattedText(STAT_FORMAT, label or "")
+	if value > 0 then
+		statFrame.Value:SetText(GREEN_FONT_COLOR_CODE..text..FONT_COLOR_CODE_CLOSE)
+	elseif value < 0 then
+		statFrame.Value:SetText(RED_FONT_COLOR_CODE..text..FONT_COLOR_CODE_CLOSE)
+	else
+		statFrame.Value:SetText(text)
+	end
+	statFrame.tooltip = HIGHLIGHT_FONT_COLOR_CODE..format(PAPERDOLLFRAME_TOOLTIP_FORMAT, label or "").." "..text..FONT_COLOR_CODE_CLOSE
+	statFrame.tooltip2 = tooltip
+	statFrame:Show()
+end
+
+function module:HoT_SetHealthRegen(statFrame)
+	local regen, regenInCombat = 0, 0
+	if GetHealthRegen then regen, regenInCombat = GetHealthRegen() end
+	regen, regenInCombat = floor(regen or 0), floor(regenInCombat or 0)
+	statFrame.Label:SetFormattedText(STAT_FORMAT, HEALTH_REGEN or "")
+	statFrame.Value:SetText(regen)
+	statFrame.tooltip = HIGHLIGHT_FONT_COLOR_CODE..format(PAPERDOLLFRAME_TOOLTIP_FORMAT, HEALTH_REGEN or "").." "..regen..FONT_COLOR_CODE_CLOSE
+	local tooltip2 = HEALTH_REGEN_TOOLTIP or ""
+	if HEALTH_REGEN_COMBAT_TOOLTIP then
+		local ok, combatLine = pcall(format, HEALTH_REGEN_COMBAT_TOOLTIP, regenInCombat)
+		if ok then tooltip2 = tooltip2.."\n"..combatLine end
+	end
+	statFrame.tooltip2 = tooltip2
+	statFrame:Show()
+end
+
 function module:ItemLevel(statFrame, unit)
 	if not self.Initialized then return end
 
@@ -843,6 +908,38 @@ function module:ItemLevel(statFrame, unit)
 --		statFrame.Label:SetFormattedText("%.2f / %.2f", avgItemLevelEquipped, avgItemLevel)
 --	end
 --	statFrame.Label:SetTextColor(GetItemLevelColor())
+
+	-- HoT: show HoT's "Current & Max Item Level" (as on HoT's character model): current = equipped level of the
+	-- 14 tracked slots / 14 (pairs count their better item), max = GetItemLevelBreakdownAverage(), coloured
+	-- against your (capped) item level with HoT's quality bands
+	if type(GetOurItemLevel) == "function" and type(CharIlevelItemSlots) == "table" then
+		local pairsOf = {[11] = 12, [13] = 14, [16] = 17}
+		local total = 0
+		for _, slot in pairs(CharIlevelItemSlots) do
+			local best
+			for _, s in ipairs({slot, pairsOf[slot] or slot}) do
+				local link = GetInventoryItemLink("player", s)
+				local level = link and select(4, GetItemInfo(link))
+				if level and (not best or level > best) then best = level end
+			end
+			total = total + (best or 0)
+		end
+		local current = floor(total / 14)
+		local maxAvg = GetItemLevelBreakdownAverage and GetItemLevelBreakdownAverage()
+		if maxAvg and maxAvg > 0 then
+			statFrame.Label:SetFormattedText("%d - %d", current, floor(maxAvg))
+		else
+			statFrame.Label:SetFormattedText("%d", current)
+		end
+		local playerLevel = min(GetOurItemLevel() or 0, 300)
+		local quality = 0
+		for _, band in ipairs({{25, 5}, {18, 4}, {10, 3}, {2, 2}, {-5, 1}}) do
+			if current - playerLevel >= band[1] then quality = band[2] break end
+		end
+		local c = ITEM_QUALITY_COLORS[quality]
+		statFrame.Label:SetTextColor(c.r, c.g, c.b)
+		return
+	end
 
 	local avgItemLevel, r, g, b = GetAverageItemLevel()
 	statFrame.Label:SetFormattedText("%.1f", avgItemLevel)

@@ -1109,6 +1109,8 @@ function CH:ChatFrame_MessageEventHandler(frame, event, arg1, arg2, arg3, arg4, 
 					end
 					--Add Blizzard Icon, this was sent by a GM
 					pflag = "|TInterface\\ChatFrame\\UI-ChatIcon-Blizz.blp:0:2:0:-3|t "
+				elseif arg6 == "DISCORD" then -- HoT: relayed from HoT's Discord bridge
+					pflag = "|TInterface\\ChatFrame\\UI-ChatIcon-Discord.blp:0:2:0:-3|t "
 				elseif arg6 == "DEV" then
 					--Add Blizzard Icon, this was sent by a Dev
 					pflag = "|TInterface\\ChatFrame\\UI-ChatIcon-Blizz.blp:0:2:0:-3|t "

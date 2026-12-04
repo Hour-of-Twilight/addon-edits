@@ -1,6 +1,10 @@
 local E, L, V, P, G = unpack(select(2, ...)) --Import: Engine, Locales, PrivateDB, ProfileDB, GlobalDB
 local DT = E:GetModule("DataTexts")
 
+-- HoT: players have no money on Hour of Twilight; the Gold data text isn't offered there
+-- (the default right chat panel slot shows "Bags" instead, Settings/Profile.lua)
+if type(GetUnitSubclass) == "function" then return end
+
 --Lua functions
 local pairs = pairs
 local format = string.format

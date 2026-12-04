@@ -59,6 +59,9 @@ local UnitHealthMax = UnitHealthMax
 
 local HealComm = LibStub("LibHealComm-4.0")
 
+-- HoT: events for HoT's server-side heal prediction and absorbs
+local HOT_EVENTS = { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" }
+
 local enabledUF, enabled = {}
 
 local function Update(self)
@@ -75,10 +78,17 @@ local function Update(self)
 		element:PreUpdate(unit)
 	end
 
-	local guid = UnitGUID(unit)
-	local timeFrame = self.HealCommTimeframe and GetTime() + self.HealCommTimeframe or nil
-	local myIncomingHeal = HealComm:GetHealAmount(guid, HealComm.ALL_HEALS, timeFrame, UnitGUID("player")) or 0
-	local allIncomingHeal = HealComm:GetHealAmount(guid, HealComm.ALL_HEALS, timeFrame) or 0
+	local myIncomingHeal, allIncomingHeal
+	if UnitGetIncomingHeals then
+		-- HoT: the server sends every incoming heal (LibHealComm only sees players who also run it)
+		myIncomingHeal = UnitGetIncomingHeals(unit, "player") or 0
+		allIncomingHeal = UnitGetIncomingHeals(unit) or 0
+	else
+		local guid = UnitGUID(unit)
+		local timeFrame = self.HealCommTimeframe and GetTime() + self.HealCommTimeframe or nil
+		myIncomingHeal = HealComm:GetHealAmount(guid, HealComm.ALL_HEALS, timeFrame, UnitGUID("player")) or 0
+		allIncomingHeal = HealComm:GetHealAmount(guid, HealComm.ALL_HEALS, timeFrame) or 0
+	end
 	local health = UnitHealth(unit)
 	local maxHealth = UnitHealthMax(unit)
 	local maxOverflowHP = maxHealth * element.maxOverflow
@@ -185,6 +195,10 @@ local function Enable(self)
 
 		self:RegisterEvent("UNIT_HEALTH", Path)
 		self:RegisterEvent("UNIT_MAXHEALTH", Path)
+		-- HoT: the server's heal prediction and absorb events (unknown to other clients, hence pcall)
+		for _, event in next, HOT_EVENTS do
+			pcall(self.RegisterEvent, self, event, Path)
+		end
 
 		if not element.maxOverflow then
 			element.maxOverflow = 1.05
@@ -219,6 +233,10 @@ local function Disable(self)
 
 		self:UnregisterEvent("UNIT_HEALTH", Path)
 		self:UnregisterEvent("UNIT_MAXHEALTH", Path)
+		for _, event in next, HOT_EVENTS do
+			pcall(self.UnregisterEvent, self, event, Path)
+		end
+		if element.PostDisable then element:PostDisable() end -- HoT: hide the absorb display too
 
 		for i = 1, #enabledUF do
 			if enabledUF[i] == self then

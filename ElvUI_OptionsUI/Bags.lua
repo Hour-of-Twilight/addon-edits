@@ -67,6 +67,7 @@ E.Options.args.bags = {
 				moneyFormat = {
 					order = 4,
 					type = "select",
+					hidden = function() return type(GetUnitSubclass) == "function" end, -- HoT: no money on Hour of Twilight
 					name = L["Money Format"],
 					desc = L["The display format of the money text that is shown at the top of the main bag."],
 					values = {
@@ -82,6 +83,7 @@ E.Options.args.bags = {
 				moneyCoins = {
 					order = 5,
 					type = "toggle",
+					hidden = function() return type(GetUnitSubclass) == "function" end, -- HoT: no money on Hour of Twilight
 					name = L["Show Coins"],
 					desc = L["Use coin icons instead of colored text."],
 					set = function(info, value) E.db.bags[info[#info]] = value B:UpdateGoldText() end

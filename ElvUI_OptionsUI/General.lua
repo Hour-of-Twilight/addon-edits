@@ -683,6 +683,7 @@ E.Options.args.general = {
 				autoRepair = {
 					order = 3,
 					type = "select",
+					hidden = function() return type(GetUnitSubclass) == "function" end, -- HoT: nothing can be repaired on Hour of Twilight
 					name = L["Auto Repair"],
 					desc = L["Automatically repair using the following method when visiting a merchant."],
 					values = {

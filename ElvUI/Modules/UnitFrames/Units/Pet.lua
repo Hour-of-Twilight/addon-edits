@@ -25,7 +25,7 @@ function UF:Construct_PetFrame(frame)
 	frame.HealCommBar = self:Construct_HealComm(frame)
 	frame.AuraWatch = self:Construct_AuraWatch(frame)
 	frame.AuraBars = self:Construct_AuraBarHeader(frame)
-	if E.myclass == "HUNTER" then
+	if E.myclass == "HUNTER" or type(GetUnitSubclass) == "function" then -- HoT: any player can have a hunter-style pet
 		frame.HappinessIndicator = self:Construct_Happiness(frame)
 	end
 	frame.InfoPanel = self:Construct_InfoPanel(frame)
@@ -117,7 +117,7 @@ function UF:Update_PetFrame(frame, db)
 	--AuraBars
 	UF:Configure_AuraBars(frame)
 
-	if E.myclass == "HUNTER" then
+	if frame.HappinessIndicator then -- HoT: built for any player on HoT (see Construct)
 		UF:Configure_Happiness(frame)
 	end
 

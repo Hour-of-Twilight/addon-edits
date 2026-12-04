@@ -19,7 +19,7 @@ do
 	local silver = ConvertColor(icon, "a3a3a3")
 	local typeIcon = { elite = gold, worldboss = gold, rareelite = silver, rare = silver }
 	if ElvUF and ElvUF.Tags and ElvUF.Tags.Events and ElvUF.Tags.Methods then
-		ElvUF.Tags.Events["tx:classification"] = "UNIT_NAME_UPDATE"
+		ElvUF.Tags.Events["tx:classification"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 		ElvUF.Tags.Methods["tx:classification"] = function(unit)
 			if UnitIsPlayer(unit) then return end
 			return typeIcon[UnitClassification(unit)]
@@ -187,10 +187,15 @@ local function SplitAndColorName(name, unit, strMatch, class)
 end
 
 -- Tag: tx:classicon (WOTLK, class only)
-ElvUF.Tags.Events["tx:classicon"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["tx:classicon"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["tx:classicon"] = function(unit)
 	if UnitIsPlayer(unit) then
 		local class = E:GetServerClassToken(unit)
+		-- HoT: archetype icon (CLASS_ICON_TCOORDS points every HoT token at the warrior icon)
+		local hotIcon = E:HoTArchetypeIcon(class)
+		if hotIcon then
+			return format("|T%s:16:16:0:0:64:64:5:59:5:59|t", hotIcon)
+		end
 			local coords = CLASS_ICON_TCOORDS[class]
 		if coords then
 			return format("|T%s:16:16:0:0:512:512:%d:%d:%d:%d|t", CLASS_ICON_PATH, coords[1], coords[2], coords[3],
@@ -221,7 +226,7 @@ ElvUF.Tags.Methods["healthcolor"] = function(unit)
 	end
 end
 
-ElvUF.Tags.Events["name:abbrev"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["name:abbrev"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["name:abbrev"] = function(unit)
 	local name = UnitName(unit)
 
@@ -291,7 +296,7 @@ for textFormat, length in pairs({ veryshort = 5, short = 10, medium = 15, long =
 	end
 
 	-- tx:name:%s:split
-	ElvUF.Tags.Events[format("tx:name:%s:split", textFormat)] = "UNIT_NAME_UPDATE"
+	ElvUF.Tags.Events[format("tx:name:%s:split", textFormat)] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 	ElvUF.Tags.Methods[format("tx:name:%s:split", textFormat)] = function(unit, _, strMatch)
 		local name = UnitName(unit)
 		if not name then return "" end
@@ -301,7 +306,7 @@ for textFormat, length in pairs({ veryshort = 5, short = 10, medium = 15, long =
 	end
 
 	-- tx:name:abbrev:%s:split
-	ElvUF.Tags.Events[format("tx:name:abbrev:%s:split", textFormat)] = "UNIT_NAME_UPDATE"
+	ElvUF.Tags.Events[format("tx:name:abbrev:%s:split", textFormat)] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 	ElvUF.Tags.Methods[format("tx:name:abbrev:%s:split", textFormat)] = function(unit, _, strMatch)
 		local name = UnitName(unit)
 		if not name then return "" end
@@ -311,7 +316,7 @@ for textFormat, length in pairs({ veryshort = 5, short = 10, medium = 15, long =
 		return SplitAndColorName(name, unit, strMatch, unitClass)
 	end
 
-	ElvUF.Tags.Events[format("name:%s", textFormat)] = "UNIT_NAME_UPDATE"
+	ElvUF.Tags.Events[format("name:%s", textFormat)] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 	ElvUF.Tags.Methods[format("name:%s", textFormat)] = function(unit)
 		local name = UnitName(unit)
 		return name ~= nil and E:ShortenString(name, length) or nil
@@ -330,7 +335,7 @@ for textFormat, length in pairs({ veryshort = 5, short = 10, medium = 15, long =
 		end
 	end
 
-	ElvUF.Tags.Events[format("name:%s:translit", textFormat)] = "UNIT_NAME_UPDATE"
+	ElvUF.Tags.Events[format("name:%s:translit", textFormat)] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 	ElvUF.Tags.Methods[format("name:%s:translit", textFormat)] = function(unit)
 		local name = Translit:Transliterate(UnitName(unit), translitMark)
 		return name ~= nil and E:ShortenString(name, length) or nil
@@ -397,6 +402,14 @@ end
 ElvUF.Tags.Events["difficultycolor"] = "UNIT_LEVEL PLAYER_LEVEL_UP"
 ElvUF.Tags.Methods["difficultycolor"] = function(unit)
 	local r, g, b
+	-- HoT: colour the unit's level against your item level, as HoT's target frame does
+	if type(GetTargetDifficultyColor) == "function" and type(GetOurItemLevel) == "function" then
+		local level = E:HoTUnitLevel(unit)
+		if level and level > 0 then
+			local color = GetTargetDifficultyColor(level, GetOurItemLevel())
+			if color then return Hex(color.r, color.g, color.b) end
+		end
+	end
 	local level = UnitLevel(unit)
 	if level > 1 then
 		local DiffColor = UnitLevel(unit) - UnitLevel("player")
@@ -416,7 +429,7 @@ ElvUF.Tags.Methods["difficultycolor"] = function(unit)
 	return Hex(r, g, b)
 end
 
-ElvUF.Tags.Events["namecolor"] = "UNIT_NAME_UPDATE UNIT_FACTION"
+ElvUF.Tags.Events["namecolor"] = "UNIT_NAME_UPDATE UNIT_FACTION UNIT_LEVEL" -- HoT: archetype arrives with UNIT_LEVEL
 ElvUF.Tags.Methods["namecolor"] = function(unit)
 	local unitReaction = UnitReaction(unit, "player")
 	local unitPlayer = UnitIsPlayer(unit)
@@ -435,8 +448,8 @@ end
 
 ElvUF.Tags.Events["smartlevel"] = "UNIT_LEVEL PLAYER_LEVEL_UP"
 ElvUF.Tags.Methods["smartlevel"] = function(unit)
-	local level = UnitLevel(unit)
-	if level == UnitLevel("player") then
+	local level = E:HoTUnitLevel(unit) -- HoT: the level HoT's UI shows
+	if level == E:HoTUnitLevel("player") then
 		return ""
 	elseif level > 0 then
 		return level
@@ -445,7 +458,7 @@ ElvUF.Tags.Methods["smartlevel"] = function(unit)
 	end
 end
 
-ElvUF.Tags.Events["realm"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["realm"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["realm"] = function(unit)
 	local _, realm = UnitName(unit)
 
@@ -456,7 +469,7 @@ ElvUF.Tags.Methods["realm"] = function(unit)
 	end
 end
 
-ElvUF.Tags.Events["realm:dash"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["realm:dash"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["realm:dash"] = function(unit)
 	local _, realm = UnitName(unit)
 
@@ -469,7 +482,7 @@ ElvUF.Tags.Methods["realm:dash"] = function(unit)
 	return realm
 end
 
-ElvUF.Tags.Events["realm:translit"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["realm:translit"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["realm:translit"] = function(unit)
 	local _, realm = Translit:Transliterate(UnitName(unit), translitMark)
 
@@ -480,7 +493,7 @@ ElvUF.Tags.Methods["realm:translit"] = function(unit)
 	end
 end
 
-ElvUF.Tags.Events["realm:dash:translit"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["realm:dash:translit"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["realm:dash:translit"] = function(unit)
 	local _, realm = Translit:Transliterate(UnitName(unit), translitMark)
 
@@ -698,14 +711,14 @@ ElvUF.Tags.Methods["target:translit"] = function(unit)
 	return targetName or nil
 end
 
-ElvUF.Tags.Events["guild:rank"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["guild:rank"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["guild:rank"] = function(unit)
 	if (UnitIsPlayer(unit)) then
 		return select(2, GetGuildInfo(unit)) or ""
 	end
 end
 
-ElvUF.Tags.Events["arena:number"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["arena:number"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["arena:number"] = function(unit)
 	local _, instanceType = GetInstanceInfo()
 	if instanceType == "arena" then
@@ -717,7 +730,7 @@ ElvUF.Tags.Methods["arena:number"] = function(unit)
 	end
 end
 
-ElvUF.Tags.Events["class"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["class"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["class"] = function(unit)
 	return E:GetServerClassTag(unit)
 end
@@ -741,7 +754,7 @@ ElvUF.Tags.Methods["specialization"] = function(unit)
 	end
 end
 
-ElvUF.Tags.Events["name:title"] = "UNIT_NAME_UPDATE"
+ElvUF.Tags.Events["name:title"] = "UNIT_NAME_UPDATE UNIT_LEVEL"
 ElvUF.Tags.Methods["name:title"] = function(unit)
 	if UnitIsPlayer(unit) then
 		return UnitPVPName(unit)

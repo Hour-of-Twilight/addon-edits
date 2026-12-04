@@ -184,7 +184,7 @@ function UF:FrameGlow_SetGlowColor(glow, unit, which)
 		local reaction = unit and UnitReaction(unit, "player")
 
 		if isPlayer then
-			local _, class = UnitClass(unit)
+			local class = E:HoTClassToken(unit) -- HoT: archetype
 			if class then
 				local color = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class] or RAID_CLASS_COLORS[class]
 				if color then

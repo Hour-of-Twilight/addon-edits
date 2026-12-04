@@ -18,6 +18,7 @@ addons:
     summary: Full UI replacement, tuned for Hour of Twilight.
     website: https://github.com/Hour-of-Twilight/addon-edits
     mainFolder: ElvUI
+    hotMcp: 0.4.1
     folders:
       - ElvUI
       - ElvUI_AddOnSkins

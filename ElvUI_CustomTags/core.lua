@@ -14,9 +14,10 @@ local twipe = table.wipe
 local ceil, sqrt, floor, abs = math.ceil, math.sqrt, math.floor, math.abs
 local format, strupper, len, utf8sub = string.format, strupper, string.len, string.utf8sub
 --WoW API
-local GetNumGroupMembers = GetNumGroupMembers
-local IsInGroup = IsInGroup
-local IsInRaid = IsInRaid
+-- HoT: these are retail functions; 3.3.5 equivalents
+local IsInRaid = function() return GetNumRaidMembers() > 0 end
+local IsInGroup = function() return GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0 end
+local GetNumGroupMembers = function() return IsInRaid() and GetNumRaidMembers() or GetNumPartyMembers() end
 local UnitClass = UnitClass
 local UnitFactionGroup = UnitFactionGroup
 local UnitHealth = UnitHealth
@@ -127,7 +128,7 @@ ElvUF.Tags.Methods["num:targeting"] = function(unit)
 	local targetedByNum = 0
 
 	--Count the amount of other people targeting the unit
-	for i = 1, GetNumRaidMembers() do
+	for i = 1, GetNumGroupMembers() do -- HoT: was GetNumRaidMembers(), which is 0 in a party
 		local groupUnit = (IsInRaid() and "raid"..i or "party"..i);
 		if (UnitIsUnit(groupUnit.."target", unit) and not UnitIsUnit(groupUnit, "player")) then
 			targetedByNum = targetedByNum + 1

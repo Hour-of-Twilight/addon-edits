@@ -56,6 +56,7 @@ function UF:Construct_HealComm(frame)
 		myBar = myBar,
 		otherBar = otherBar,
 		PostUpdate = UF.UpdateHealComm,
+		PostDisable = function(element) UF.HoT_HideAbsorb(element) end, -- HoT
 		maxOverflow = 1,
 		health = health,
 		parent = parent,
@@ -158,10 +159,117 @@ local function UpdateFillBar(frame, previousTexture, bar, amount)
 	return bar:GetStatusBarTexture()
 end
 
-function UF:UpdateHealComm(_, myIncomingHeal, allIncomingHeal)
+--[[ HoT: absorb shields and heal absorbs on ElvUI's health bars, as HoT's own unit frames draw them, following
+	HoT's Settings > Health Prediction options (cvars). ElvUI's own myBar/otherBar keep drawing incoming heals
+	(now from HoT's UnitGetIncomingHeals, Libraries/oUF_Plugins/oUF_HealComm4). ]]
+local function cvarOn(name, default)
+	local ok, v = pcall(GetCVar, name)
+	if not ok or v == nil or v == "" then return default end
+	return v ~= "0" and v ~= "false"
+end
+
+local function cvarColor(name)
+	local ok, v = pcall(GetCVar, name)
+	if not ok or type(v) ~= "string" or #v ~= 6 then
+		v = HEAL_PREDICTION_DEFAULT_COLORS and HEAL_PREDICTION_DEFAULT_COLORS[name] or "ffffff"
+	end
+	return (tonumber(v:sub(1, 2), 16) or 255) / 255, (tonumber(v:sub(3, 4), 16) or 255) / 255,
+		(tonumber(v:sub(5, 6), 16) or 255) / 255
+end
+
+-- Puts tex along the bar from fraction a to fraction b of its length (0 = where the fill starts).
+local function place(tex, bar, a, b, vertical)
+	a, b = math.max(0, math.min(1, a)), math.max(0, math.min(1, b))
+	local len = vertical and bar:GetHeight() or bar:GetWidth()
+	if b <= a or len <= 0 then tex:Hide() return end
+	tex:ClearAllPoints()
+	if vertical then
+		tex:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, a * len)
+		tex:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, a * len)
+		tex:SetHeight((b - a) * len)
+	else
+		tex:SetPoint("TOPLEFT", bar, "TOPLEFT", a * len, 0)
+		tex:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", a * len, 0)
+		tex:SetWidth((b - a) * len)
+	end
+	tex:Show()
+end
+
+local function HoT_CreateAbsorb(element)
+	local health = element.health
+	local holder = CreateFrame("Frame", nil, health)
+	holder:SetAllPoints(health)
+	holder:SetFrameLevel(element.myBar:GetFrameLevel() + 1) -- above ElvUI's incoming heal bars
+	local p = { holder = holder }
+	p.absorb = holder:CreateTexture(nil, "OVERLAY")
+	p.absorb:SetTexture("Interface\\RaidFrame\\Shield-Fill")
+	p.healAbsorb = holder:CreateTexture(nil, "OVERLAY")
+	p.healAbsorb:SetTexture("Interface\\RaidFrame\\Absorb-Fill", true) -- tiles
+	p.absorbText = holder:CreateFontString(nil, "OVERLAY")
+	p.absorbText:FontTemplate(nil, 10, "OUTLINE")
+	p.absorbText:SetPoint("RIGHT", health, "RIGHT", -3, 0)
+	element.hotAbsorb = p
+	return p
+end
+
+local function HoT_HideAbsorb(element)
+	local p = element.hotAbsorb
+	if p then p.absorb:Hide() p.healAbsorb:Hide() p.absorbText:Hide() end
+end
+
+local function HoT_UpdateAbsorb(element, unit, shownHeal)
+	if not UnitGetTotalAbsorbs then return end
+	local p = element.hotAbsorb or HoT_CreateAbsorb(element)
+	local health, maxHealth = UnitHealth(unit or ""), UnitHealthMax(unit or "")
+	if not unit or not UnitExists(unit) or maxHealth <= 0 or UnitIsDeadOrGhost(unit)
+		or (UnitIsPlayer(unit) and not UnitIsConnected(unit)) then
+		HoT_HideAbsorb(element)
+		return
+	end
+
+	local bar = element.health
+	local vertical = bar:GetOrientation() == "VERTICAL"
+	local absorb = UnitGetTotalAbsorbs(unit) or 0
+	local absorbAmount = absorb
+	local healAbsorb = math.min(UnitGetTotalHealAbsorbs and UnitGetTotalHealAbsorbs(unit) or 0, health)
+	shownHeal = shownHeal or 0
+
+	p.absorb:SetVertexColor(cvarColor("healPredictionAbsorbColor"))
+	p.healAbsorb:SetVertexColor(cvarColor("healPredictionHealAbsorbColor"))
+	p.absorbText:SetTextColor(cvarColor("healPredictionAbsorbTextColor"))
+
+	-- heal absorb: the part of the health fill that heals must first refill
+	place(p.healAbsorb, bar, (health - healAbsorb) / maxHealth, health / maxHealth, vertical)
+
+	-- absorb shield: after health and the incoming heals ElvUI draws; at full health only with "Absorb at Full Health"
+	if not cvarOn("healPredictionAbsorb", true) then absorb = 0 end
+	if cvarOn("healPredictionAbsorbFullHealth", false) and health + shownHeal + absorb >= maxHealth then
+		place(p.absorb, bar, 1 - math.min(absorb, maxHealth) / maxHealth, 1, vertical)
+	else
+		local a0 = (health + shownHeal) / maxHealth
+		place(p.absorb, bar, a0, a0 + absorb / maxHealth, vertical)
+	end
+
+	if cvarOn("healPredictionAbsorbText", false) and absorbAmount > 0 then
+		p.absorbText:SetText(E:ShortValue(absorbAmount))
+		p.absorbText:Show()
+	else
+		p.absorbText:Hide()
+	end
+end
+
+function UF:UpdateHealComm(unit, myIncomingHeal, allIncomingHeal)
 	local health = self.health
 	local previousTexture = health:GetStatusBarTexture()
 
 	previousTexture = UpdateFillBar(health, previousTexture, self.myBar, myIncomingHeal)
 	UpdateFillBar(health, previousTexture, self.otherBar, allIncomingHeal)
+
+	-- HoT: absorbs (allIncomingHeal is the "others" part here; the bars above show my + others)
+	HoT_UpdateAbsorb(self, unit or (self.frame and self.frame.unit), (myIncomingHeal or 0) + (allIncomingHeal or 0))
+end
+
+-- HoT: called by oUF_HealComm4 when the element is disabled (ElvUI's heal prediction option off)
+function UF.HoT_HideAbsorb(element)
+	HoT_HideAbsorb(element)
 end

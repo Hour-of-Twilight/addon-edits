@@ -58,7 +58,7 @@ function DT:BattlegroundStats()
 		for i = 1, GetNumBattlefieldScores() do
 			local name = GetBattlefieldScore(i)
 			if name and name == E.myname then
-				local classColor = (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[E.myclass]) or RAID_CLASS_COLORS[E.myclass]
+				local classColor = E:MyClassColor() -- HoT: archetype
 
 				DT.tooltip:AddDoubleLine(L["Stats For:"], name, 1, 1, 1, classColor.r, classColor.g, classColor.b)
 				DT.tooltip:AddLine(" ")

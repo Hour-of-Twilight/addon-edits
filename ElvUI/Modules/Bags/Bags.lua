@@ -191,7 +191,8 @@ end
 function B:UpdateSearch()
 	local search = self:GetText()
 	if self.Instructions then
-		self.Instructions:SetShown(search == "")
+		-- HoT: SetShown is not a 3.3.5 widget method
+		if search == "" then self.Instructions:Show() else self.Instructions:Hide() end
 	end
 
 	local MIN_REPEAT_CHARACTERS = 3
@@ -1101,6 +1102,11 @@ function B:Token_OnClick()
 end
 
 function B:UpdateGoldText()
+	-- HoT: players have no money on Hour of Twilight; empty text (no width), so the buttons beside it close the gap
+	if type(GetUnitSubclass) == "function" then
+		B.BagFrame.goldText:SetText("")
+		return
+	end
 	B.BagFrame.goldText:SetText(E:FormatMoney(GetMoney(), E.db.bags.moneyFormat, not E.db.bags.moneyCoins))
 end
 
@@ -1745,7 +1751,7 @@ function B:ProgressQuickVendor()
 	else
 		UseContainerItem(bag, slot)
 
-		if link and info.details then
+		if link and info.details and type(GetUnitSubclass) ~= "function" then -- HoT: no money on Hour of Twilight; no prices
 			E:Print(format("%s|cFF00DDDDx%d|r %s", link, stackCount, B:FormatMoney(itemPrice)))
 		end
 
@@ -1770,7 +1776,7 @@ function B.VendorGreys_OnUpdate(self, elapsed)
 		if lastItem then
 			self:Hide()
 
-			if info.goldGained > 0 then
+			if info.goldGained > 0 and type(GetUnitSubclass) ~= "function" then -- HoT: no money on Hour of Twilight
 				E:Print(format(L["Vendored gray items for: %s"], B:FormatMoney(info.goldGained)))
 			end
 
@@ -1943,6 +1949,8 @@ function B:Initialize()
 	B:RegisterEvent("PLAYER_MONEY", "UpdateGoldText")
 	B:RegisterEvent("PLAYER_TRADE_MONEY", "UpdateGoldText")
 	B:RegisterEvent("TRADE_MONEY_CHANGED", "UpdateGoldText")
+	-- HoT: slot max item levels arrive after login and change on equip; redraw the upgrade arrows
+	pcall(B.RegisterEvent, B, "HOT_ITEM_LEVEL_UPDATE", "UpdateAllBagSlots")
 	B:RegisterEvent("BANKFRAME_OPENED", "OpenBank")
 	B:RegisterEvent("BANKFRAME_CLOSED", "CloseBank")
 	B:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")

@@ -61,6 +61,11 @@ function mod:ExperienceBar_Update(event)
 
 	local bar = self.expBar
 	local hideBar = (self.playerLevel == self.maxExpansionLevel and self.db.experience.hideAtMaxLevel) or self.expDisabled
+	-- HoT: experience earns talent levels; HoT shows its XP bar while CanGainTalentXP() and not IsXPUserDisabled()
+	-- (UnitLevel is the item level on HoT, so the level check above is meaningless there)
+	if type(CanGainTalentXP) == "function" then
+		hideBar = (not CanGainTalentXP() and self.db.experience.hideAtMaxLevel) or IsXPUserDisabled()
+	end
 
 	if hideBar or (event == "PLAYER_REGEN_DISABLED" and self.db.experience.hideInCombat) then
 		E:DisableMover(bar.mover:GetName())
@@ -193,12 +198,16 @@ function mod:ExperienceBar_UpdateDimensions()
 end
 
 function mod:ExperienceBar_Toggle()
-	if self.db.experience.enable and (self.playerLevel ~= self.maxExpansionLevel or not self.db.experience.hideAtMaxLevel) then
+	-- HoT: always set up the bar's events on HoT; ExperienceBar_Update decides with CanGainTalentXP()
+	if self.db.experience.enable and (type(CanGainTalentXP) == "function" or self.playerLevel ~= self.maxExpansionLevel or not self.db.experience.hideAtMaxLevel) then
 		self.playerLevel = UnitLevel("player")
 		self.expDisabled = IsXPUserDisabled()
 
 		self.expBar.eventFrame:RegisterEvent("DISABLE_XP_GAIN")
 		self.expBar.eventFrame:RegisterEvent("ENABLE_XP_GAIN")
+		-- HoT: talent level changes decide whether XP can be gained
+		pcall(self.expBar.eventFrame.RegisterEvent, self.expBar.eventFrame, "HOT_TALENT_LEVEL")
+		pcall(self.expBar.eventFrame.RegisterEvent, self.expBar.eventFrame, "HOT_TALENT_SMALL_CACHE")
 
 		if not self.expDisabled then
 			self.expBar.eventFrame:RegisterEvent("PLAYER_LEVEL_UP")
@@ -315,6 +324,8 @@ function mod:ExperienceBar_Load()
 
 			self:ExperienceBar_Update(event)
 			self:ExperienceBar_QuestXPToggle(event)
+		elseif event == "HOT_TALENT_LEVEL" or event == "HOT_TALENT_SMALL_CACHE" then
+			self:ExperienceBar_Update(event) -- HoT: CanGainTalentXP() may have changed
 		elseif event == "QUEST_LOG_UPDATE"
 		or event == "ZONE_CHANGED_NEW_AREA"
 		then

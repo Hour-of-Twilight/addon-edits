@@ -1133,13 +1133,13 @@ P.datatexts = {
 	panels = {
 		LeftChatDataPanel = {
 			left = "Armor",
-			middle = "Durability",
+			middle = (type(GetUnitSubclass) == "function") and "Coords" or "Durability", -- HoT: no durability on Hour of Twilight
 			right = "Avoidance"
 		},
 		RightChatDataPanel = {
 			left = "System",
 			middle = "Time",
-			right = "Gold"
+			right = (type(GetUnitSubclass) == "function") and "Bags" or "Gold" -- HoT: no money on Hour of Twilight
 		},
 		LeftMiniPanel = "Guild",
 		RightMiniPanel = "Friends",
@@ -2998,7 +2998,7 @@ P.unitframe = {
 			startFromCenter = false,
 			showPlayer = true,
 			healPrediction = {
-				enable = false
+				enable = (type(GetUnitSubclass) == "function") -- HoT: the server's heal prediction is reliable; on by default
 			},
 			colorOverride = "USE_DEFAULT",
 			width = 184,
@@ -3274,7 +3274,7 @@ P.unitframe = {
 			sortDir = "ASC",
 			showPlayer = true,
 			healPrediction = {
-				enable = false
+				enable = (type(GetUnitSubclass) == "function") -- HoT: the server's heal prediction is reliable; on by default
 			},
 			colorOverride = "USE_DEFAULT",
 			width = 80,
@@ -3483,7 +3483,7 @@ P.unitframe = {
 			sortDir = "ASC",
 			showPlayer = true,
 			healPrediction = {
-				enable = false
+				enable = (type(GetUnitSubclass) == "function") -- HoT: the server's heal prediction is reliable; on by default
 			},
 			colorOverride = "USE_DEFAULT",
 			width = 80,
@@ -4218,7 +4218,7 @@ P.actionbar = {
 	microbar = {
 		enabled = false,
 		mouseover = false,
-		buttonsPerRow = 10,
+		buttonsPerRow = GemSocketMicroButton and 11 or 10, -- HoT: Gem Sockets makes 11 buttons; keep them on one row
 		buttonSize = 20,
 		buttonSpacing = 2,
 		alpha = 1,
@@ -4243,7 +4243,9 @@ P.actionbar = {
 			DRUID = "[bonusbar:1,nostealth] 7; [bonusbar:1,stealth] 8; [bonusbar:2] 8; [bonusbar:3] 9; [bonusbar:4] 10;",
 			WARRIOR = "[bonusbar:1] 7; [bonusbar:2] 8; [bonusbar:3] 9;",
 			PRIEST = "[bonusbar:1] 7;",
-			ROGUE = "[bonusbar:1] 7; [form:3] 7;"
+			ROGUE = "[bonusbar:1] 7; [form:3] 7;",
+			-- HoT: classless; any player can have forms, stances or stealth. Swap bar 1 by bonus bar like HoT's default bar.
+			TIMEWALKER = "[bonusbar:1] 7; [bonusbar:2] 8; [bonusbar:3] 9; [bonusbar:4] 10;"
 		},
 		visibility = ""
 	},

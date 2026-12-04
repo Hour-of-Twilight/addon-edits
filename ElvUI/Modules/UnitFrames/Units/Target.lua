@@ -77,6 +77,11 @@ function UF:Update_TargetFrame(frame, db)
 		frame.USE_CLASSBAR = db.combobar.enable
 		frame.CLASSBAR_SHOWN = frame.CAN_HAVE_CLASSBAR and frame.ComboPoints:IsShown()
 		frame.CLASSBAR_DETACHED = db.combobar.detachFromFrame
+		-- HoT: with HoT's "Combo Point Frame" = Player (default) the combo bar is shown by the player frame
+		-- (Elements/ComboPoints.lua), so the target frame lays out as if it were detached. A bar the player detached
+		-- in ElvUI's options stays where they put it.
+		frame.HoT_COMBO_ON_PLAYER = (not frame.CLASSBAR_DETACHED) and UF.HoT_ComboOnPlayer and UF:HoT_ComboOnPlayer() or nil
+		if frame.HoT_COMBO_ON_PLAYER then frame.CLASSBAR_DETACHED = true end
 		frame.USE_MINI_CLASSBAR = db.combobar.fill == "spaced" and frame.USE_CLASSBAR
 		frame.CLASSBAR_HEIGHT = frame.USE_CLASSBAR and db.combobar.height or 0
 		frame.CLASSBAR_WIDTH = frame.UNIT_WIDTH - ((frame.BORDER + frame.SPACING) * 2) - frame.PORTRAIT_WIDTH -

@@ -1,6 +1,10 @@
 local E, L, V, P, G = unpack(select(2, ...)); --Import: Engine, Locales, PrivateDB, ProfileDB, GlobalDB
 local DT = E:GetModule("DataTexts")
 
+-- HoT: items have no durability on Hour of Twilight; the Durability data text isn't offered there
+-- (the default left chat panel slot shows "Coords" instead, Settings/Profile.lua)
+if type(GetUnitSubclass) == "function" then return end
+
 --Lua functions
 local ipairs = ipairs
 local format, join = string.format, string.join

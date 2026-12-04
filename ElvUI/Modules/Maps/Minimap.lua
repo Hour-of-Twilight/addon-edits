@@ -35,6 +35,7 @@ local menuList = {
 			ToggleFrame(SpellBookFrame)
 		end
 	},
+	-- HoT: "Gem Sockets" is inserted here, after the Spellbook (below the list)
 	{
 		text = TALENTS_BUTTON,
 		notCheckable = 1,
@@ -92,7 +93,13 @@ local menuList = {
 		text = LFG_TITLE,
 		notCheckable = 1,
 		func = function()
-			ToggleFrame(LFDParentFrame)
+			-- HoT: the dungeon finder lives inside HoT's group finder (PVEFrame); open it the way HoT's
+			-- Dungeons micro button does (which also respects the intro quest lock)
+			if PVEFrame and LFDMicroButton then
+				LFDMicroButton:Click()
+			else
+				ToggleFrame(LFDParentFrame)
+			end
 		end
 	},
 	{
@@ -121,6 +128,20 @@ local menuList = {
 		func = ToggleHelpFrame
 	}
 }
+
+-- HoT: Gem Sockets entry right after the Spellbook. GemSocketUI.Toggle() respects HoT's unlock (intro quest).
+if GemSocketUI and GemSocketUI.Toggle then
+	for i = 1, #menuList do
+		if menuList[i].text == SPELLBOOK_ABILITIES_BUTTON then
+			table.insert(menuList, i + 1, {
+				text = "Gem Sockets",
+				notCheckable = 1,
+				func = function() GemSocketUI.Toggle() end
+			})
+			break
+		end
+	end
+end
 
 function M:GetLocTextColor()
 	local pvpType = GetZonePVPInfo()

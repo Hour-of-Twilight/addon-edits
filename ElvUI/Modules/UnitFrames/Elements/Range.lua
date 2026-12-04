@@ -24,7 +24,35 @@ local function AddSpell(tbl, spellID)
 	SRT[E.myclass][tbl][#SRT[E.myclass][tbl] + 1] = spellID
 end
 
+-- HoT: classless. The range-check spells are every class's list, kept only where you know the spell
+-- (GetSpellInfo(name) is nil for spells not in your spellbook). Rebuilt when your spells change.
+local IS_HOT = type(GetUnitSubclass) == "function"
+
+local function HoT_BuildRangeSpells()
+	local all = E.global and E.global.unitframe and E.global.unitframe.spellRangeCheck
+	SRT[E.myclass] = {}
+	if type(all) ~= "table" then return end
+	local seen = {}
+	for _, classSpells in pairs(all) do
+		if type(classSpells) == "table" then
+			for tbl, spells in pairs(classSpells) do
+				if type(spells) == "table" then
+					SRT[E.myclass][tbl] = SRT[E.myclass][tbl] or {}
+					for spellID, enabled in pairs(spells) do
+						local name = enabled and GetSpellInfo(spellID)
+						if name and not seen[tbl..spellID] and GetSpellInfo(name) then
+							seen[tbl..spellID] = true
+							AddSpell(tbl, spellID)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 function UF:UpdateRangeCheckSpells()
+	if IS_HOT then return HoT_BuildRangeSpells() end
 	if not SRT[E.myclass] then SRT[E.myclass] = {} end
 	local classSpellRange = E.global and E.global.unitframe and E.global.unitframe.spellRangeCheck and E.global.unitframe.spellRangeCheck[E.myclass]
 
@@ -170,7 +198,14 @@ function UF:UpdateRange(unit)
 		alpha = self.Fader.MinAlpha
 	elseif unit then
 		if UnitCanAttack("player", unit) then
-			alpha = ((enemyIsInRange(unit) or enemyIsInLongRange(unit)) and self.Fader.MaxAlpha) or self.Fader.MinAlpha
+			-- HoT: with no known range-check spell (HoT's own spells aren't in the lists), don't fade enemies at all
+			-- rather than fading everything beyond 8 yards
+			local spells = SRT[E.myclass]
+			if IS_HOT and not (spells and ((spells.enemySpells and #spells.enemySpells > 0) or (spells.longEnemySpells and #spells.longEnemySpells > 0))) then
+				alpha = self.Fader.MaxAlpha
+			else
+				alpha = ((enemyIsInRange(unit) or enemyIsInLongRange(unit)) and self.Fader.MaxAlpha) or self.Fader.MinAlpha
+			end
 		elseif UnitIsUnit(unit, "pet") then
 			alpha = (petIsInRange(unit) and self.Fader.MaxAlpha) or self.Fader.MinAlpha
 		else

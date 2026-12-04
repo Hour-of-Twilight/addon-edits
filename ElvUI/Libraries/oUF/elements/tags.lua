@@ -158,7 +158,9 @@ local tagStrings = {
 	end]],
 
 	['level'] = [[function(u)
-		local l = UnitLevel(u)
+		-- HoT: the level HoT's own UI shows (ElvUI's E:HoTUnitLevel: your item level, players' dungeon level)
+		local E = _G.ElvUI and _G.ElvUI[1]
+		local l = (E and E.HoTUnitLevel and E:HoTUnitLevel(u)) or UnitLevel(u)
 		if(l > 0) then
 			return l
 		else

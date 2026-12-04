@@ -3,6 +3,12 @@ local E, L, V, P, G = unpack(select(2, ...)); --Import: Engine, Locales, Private
 local function HoT_GetUnitProgressionLevel(unit)
 	if not unit or not UnitExists(unit) then return nil end
 
+	-- HoT: show what HoT's own UI shows (E:HoTUnitLevel): your GetOurItemLevel(), not the average of what you're
+	-- wearing right now (that showed e.g. 75 while HoT's character window shows 109). The old code is kept below.
+	if E.HoTUnitLevel then
+		return E:HoTUnitLevel(unit)
+	end
+
 	if UnitIsUnit(unit, "player") then
 		if type(GetCurrentItemLevelForSlot) == "function" and type(_G.CharIlevelItemSlots) == "table" then
 			local total, count = 0, 0
@@ -44,7 +50,9 @@ local function HoT_UpdateUFLevel(frame, unit)
 		fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 		fs:SetTextColor(1, 0.82, 0)
 		fs:SetShadowOffset(1, -1)
-		fs:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+		-- HoT: anchor inside the health bar, not the frame's corner: the player frame's Focus bar (class bar) sits
+		-- above the health bar there and covered the text
+		fs:SetPoint("TOPRIGHT", frame.Health or frame, "TOPRIGHT", -4, -4)
 		frame.HoTLevelText = fs
 	end
 
@@ -1515,6 +1523,9 @@ function UF:Initialize()
 
 	self:UpdateRangeCheckSpells()
 	self:RegisterEvent("LEARNED_SPELL_IN_TAB", "UpdateRangeCheckSpells")
+	if type(GetUnitSubclass) == "function" then
+		self:RegisterEvent("SPELLS_CHANGED", "UpdateRangeCheckSpells") -- HoT: talents change spells often
+	end
 end
 
 local function InitializeCallback()
@@ -1531,12 +1542,15 @@ HoTUFHookFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
 HoTUFHookFrame:RegisterEvent("PLAYER_FOCUS_CHANGED")
 HoTUFHookFrame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 HoTUFHookFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+HoTUFHookFrame:RegisterEvent("UNIT_LEVEL") -- HoT: fired when a unit's scaled level / item level arrives
+pcall(HoTUFHookFrame.RegisterEvent, HoTUFHookFrame, "HOT_PLAYER_ITEM_LEVEL") -- HoT: your own item level arrived
 HoTUFHookFrame:SetScript("OnEvent", function()
 	HoT_RefreshUFProgression()
 end)
 
-C_Timer.After(1, HoT_RefreshUFProgression)
-C_Timer.After(3, function()
+-- HoT: C_Timer doesn't exist on 3.3.5 (it only worked when another addon's polyfill loaded first); use E:Delay
+E:Delay(1, HoT_RefreshUFProgression)
+E:Delay(3, function()
 	if type(UpdateInjectorLevel) == "function" then
 		hooksecurefunc("UpdateInjectorLevel", function()
 			HoT_RefreshUFProgression()

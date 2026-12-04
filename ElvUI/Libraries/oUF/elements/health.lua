@@ -102,6 +102,7 @@ local function UpdateColor(self, event, unit)
 		(element.colorClassNPC and not UnitIsPlayer(unit)) or
 		(element.colorClassPet and UnitPlayerControlled(unit) and not UnitIsPlayer(unit)) then
 		local _, class = UnitClass(unit)
+		if oUF.HoTClassToken and UnitIsPlayer(unit) then class = oUF.HoTClassToken(unit) or class end -- HoT: archetype
 		t = self.colors.class[class]
 	elseif(element.colorReaction and UnitReaction(unit, 'player')) then
 		t = self.colors.reaction[UnitReaction(unit, 'player')]

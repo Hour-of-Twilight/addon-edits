@@ -245,7 +245,8 @@ function M:MERCHANT_SHOW()
 	end
 
 	local repairMode = E.db.general.autoRepair
-	if repairMode ~= "NONE" then
+	-- HoT: items have no durability and can't be repaired on Hour of Twilight
+	if repairMode ~= "NONE" and type(GetUnitSubclass) ~= "function" then
 		E:Delay(0.03, self.AutoRepair, self, repairMode, greyValue)
 	end
 end

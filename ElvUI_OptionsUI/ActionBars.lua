@@ -636,7 +636,7 @@ local function BuildABConfig()
 				type = "range",
 				name = L["Buttons"],
 				desc = L["The amount of buttons to display."],
-				min = 1, max = NUM_PET_ACTION_SLOTS, step = 1,
+				min = 1, max = NUM_SHAPESHIFT_SLOTS, step = 1, -- HoT: the stance bar has 15 slots (was NUM_PET_ACTION_SLOTS, 10)
 				disabled = function() return not E.db.actionbar.stanceBar.enabled end
 			},
 			buttonsPerRow = {
@@ -644,7 +644,7 @@ local function BuildABConfig()
 				type = "range",
 				name = L["Buttons Per Row"],
 				desc = L["The amount of buttons to display per row."],
-				min = 1, max = NUM_PET_ACTION_SLOTS, step = 1,
+				min = 1, max = NUM_SHAPESHIFT_SLOTS, step = 1, -- HoT: the stance bar has 15 slots
 				disabled = function() return not E.db.actionbar.stanceBar.enabled end
 			},
 			buttonsize = {
@@ -782,7 +782,7 @@ local function BuildABConfig()
 				type = "range",
 				name = L["Buttons Per Row"],
 				desc = L["The amount of buttons to display per row."],
-				min = 1, max = 10, step = 1,
+				min = 1, max = GemSocketMicroButton and 11 or 10, step = 1, -- HoT: Gem Sockets makes 11 buttons
 				disabled = function() return not E.db.actionbar.microbar.enabled end
 			},
 			alpha = {

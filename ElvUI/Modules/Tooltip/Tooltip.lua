@@ -215,7 +215,7 @@ end
 function TT:SetUnitText(tt, unit, level, isShiftKeyDown)
 	local color
 	if UnitIsPlayer(unit) then
-		local localeClass, class = UnitClass(unit)
+		local localeClass, class = E:GetServerClassInfo(unit) -- HoT: archetype name and colour (was only in the unused Core/Tooltip.lua copy)
 		if not localeClass or not class then return end
 
 		local name, realm = UnitName(unit)
@@ -393,7 +393,7 @@ function TT:GameTooltip_OnTooltipSetUnit(tt)
 		if unit ~= "player" and UnitExists(unitTarget) then
 			local targetColor
 			if UnitIsPlayer(unitTarget) and not UnitHasVehicleUI(unitTarget) then
-				local _, class = UnitClass(unitTarget)
+				local class = E:HoTClassToken(unitTarget) -- HoT: archetype
 				targetColor = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class] or RAID_CLASS_COLORS[class]
 			else
 				targetColor = E.db.tooltip.useCustomFactionColors and E.db.tooltip.factionColors[UnitReaction(unitTarget, "player")] or FACTION_BAR_COLORS[UnitReaction(unitTarget, "player")]
@@ -415,7 +415,7 @@ function TT:GameTooltip_OnTooltipSetUnit(tt)
 				local groupUnit = (inRaid and "raid"..i or "party"..i)
 
 				if not UnitIsUnit(groupUnit, "player") and UnitIsUnit(groupUnit.."target", unit) then
-					local _, class = UnitClass(groupUnit)
+					local class = E:HoTClassToken(groupUnit) -- HoT: archetype
 					local classColor = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class] or RAID_CLASS_COLORS[class]
 
 					if not classColor then
@@ -435,7 +435,7 @@ function TT:GameTooltip_OnTooltipSetUnit(tt)
 	end
 
 	local isPlayerUnit = UnitIsPlayer(unit)
-	local color = self:SetUnitText(tt, unit, UnitLevel(unit), isShiftKeyDown)
+	local color = self:SetUnitText(tt, unit, E:HoTUnitLevel(unit), isShiftKeyDown) -- HoT: the level HoT's UI shows
 
 	if isShiftKeyDown and isPlayerUnit then
 		self:ShowInspectInfo(tt, unit, color.r, color.g, color.b)
@@ -589,8 +589,8 @@ function TT:SetUnitAura(tt, ...)
 	if id and self.db.spellID then
 		if caster then
 			local name = UnitName(caster)
-			local _, class = UnitClass(caster)
-			local color = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class] or RAID_CLASS_COLORS[class]
+			local class = E:HoTClassToken(caster) -- HoT: archetype
+			local color = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class] or RAID_CLASS_COLORS[class] or RAID_CLASS_COLORS.PRIEST
 			tt:AddDoubleLine(format("|cFFCA3C3C%s|r %d", ID, id), format("%s%s", E:RGBToHex(color.r, color.g, color.b), name))
 		else
 			tt:AddLine(format("|cFFCA3C3C%s|r %d", ID, id))

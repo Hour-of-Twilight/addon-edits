@@ -65,13 +65,21 @@ local ServerClassTokenMap = {
     [9] = "WARLOCK",
     [10] = "DRUID",
     [11] = "DRUID",
-    [12] = "WARLOCK",     -- Timewalker
-    [13] = "WARRIOR",     -- Warden
-    [14] = "PRIEST",      -- Historian fallback
-    [15] = "MAGE",        -- Weaver fallback
-    [16] = "ROGUE",       -- Watcher fallback
-    [17] = "HUNTER",      -- Ranger fallback
-    [18] = "SHAMAN",      -- Savage fallback
+    -- HoT: HoT's own archetype tokens (in RAID_CLASS_COLORS / ElvUF.colors.class with HoT's colours), not WotLK
+    -- classes: a Timewalker showed as a Warlock, a Warden as a Warrior, and so on.
+    [12] = "TIMEWALKER",
+    [13] = "SUB_WARDEN",
+    [14] = "SUB_HISTORIAN",
+    [15] = "SUB_WEAVER",
+    [16] = "SUB_WATCHER",
+    [17] = "SUB_RANGER",
+    [18] = "SUB_SAVAGE",
+}
+
+-- HoT: archetype ids by token, for the archetype icons (GetTimewalkerSubclassIcon)
+E.HoTArchetypeIDs = {
+    TIMEWALKER = 12, SUB_WARDEN = 13, SUB_HISTORIAN = 14, SUB_WEAVER = 15,
+    SUB_WATCHER = 16, SUB_RANGER = 17, SUB_SAVAGE = 18,
 }
 
 E.ServerClassDisplayMap = ServerClassDisplayMap
@@ -88,10 +96,54 @@ function E:GetServerClassInfo(unit)
             subclassID = tonumber(cachedSubclassID)
             displayName = ServerClassDisplayMap[subclassID] or displayName
             classToken = ServerClassTokenMap[subclassID] or classToken
+        elseif classToken and UnitIsPlayer(unit) then
+            -- HoT: archetype not known yet (it arrives with UNIT_LEVEL): a player is a Timewalker until then.
+            -- Their UnitClass token can be a stale stock class.
+            displayName, classToken = ServerClassDisplayMap[12], "TIMEWALKER"
         end
     end
 
     return displayName, classToken, subclassID
+end
+
+-- HoT: class token for colouring/icons: the archetype for players, the stock class for NPCs
+function E:HoTClassToken(unit)
+    if not unit then return end
+    local _, classToken = self:GetServerClassInfo(unit)
+    return classToken
+end
+
+-- HoT: the level HoT's own UI shows for a unit. You: your item level, GetOurItemLevel() (HoT caps it at 300 on the
+-- character window). Other players: their dungeon level (what HoT's frames show). NPCs: UnitLevel (HoT's scaled
+-- level; bosses -1). Falls back to UnitLevel until the server's values arrive.
+function E:HoTUnitLevel(unit)
+    if not unit then return end
+    if type(GetOurItemLevel) == "function" and UnitIsUnit(unit, "player") then
+        local ilvl = GetOurItemLevel()
+        if ilvl and ilvl > 0 then
+            return math.min(math.floor(ilvl), 300)
+        end
+    elseif type(GetUnitDungeonLevel) == "function" and UnitIsPlayer(unit) then
+        local level = GetUnitDungeonLevel(unit)
+        if level and level > 0 then
+            return level
+        end
+    end
+    return UnitLevel(unit)
+end
+
+-- HoT: oUF's health/power class colouring uses this for players (Libraries/oUF/elements/health.lua, power.lua)
+if E.oUF then
+    E.oUF.HoTClassToken = function(unit) return E:HoTClassToken(unit) end
+    E.oUF.HoTArchetypeIcon = function(classToken) return E:HoTArchetypeIcon(classToken) end
+end
+
+-- HoT: archetype icon (root talent icon) for a HoT token, or nil for stock classes / non-HoT clients
+function E:HoTArchetypeIcon(classToken)
+    local id = classToken and self.HoTArchetypeIDs[classToken]
+    if id and type(GetTimewalkerSubclassIcon) == "function" then
+        return GetTimewalkerSubclassIcon(id)
+    end
 end
 
 function E:GetServerClassToken(unit)
@@ -146,6 +198,19 @@ end
 
 function E:PLAYER_LOGIN()
     self:RefreshMyServerClass()
+end
+
+-- HoT: the archetype arrives after login (UNIT_LEVEL) and changes with the first talent point or a reset.
+-- When it changes, re-apply ElvUI's class-coloured borders/values (E:MyClassColor).
+function E:HoT_ArchetypeUpdate(event, unit)
+    if event == "UNIT_LEVEL" and unit ~= "player" then return end
+    local old = self.myServerClassToken
+    self:RefreshMyServerClass()
+    if self.initialized and self.myServerClassToken ~= old then
+        self:UpdateMedia()
+        self:UpdateBorderColors()
+        self:UpdateBackdropColors()
+    end
 end
 
 
@@ -248,13 +313,34 @@ function E:CheckRole(event)
 		role = "Melee"
 	end
 
+	-- HoT: classless with a custom talent tree, so neither the class nor stock talents say anything. Use the role
+	-- assigned in the group (dungeon finder / role check), else whichever of spell power and attack power is
+	-- higher (Caster or Melee). Used for the crit/haste/hit data texts, buff reminder and tank threat colours.
+	if type(GetUnitSubclass) == "function" then
+		local isTank, isHealer = UnitGroupRolesAssigned("player")
+		if isTank then
+			role = "Tank"
+		elseif isHealer then
+			role = "Caster"
+		else
+			local base, posBuff, negBuff = UnitAttackPower("player")
+			local attackPower = (base or 0) + (posBuff or 0) + (negBuff or 0)
+			local spellPower = 0
+			for school = 2, 7 do
+				spellPower = math.max(spellPower, GetSpellBonusDamage(school) or 0)
+			end
+			role = (spellPower > attackPower) and "Caster" or "Melee"
+		end
+		self:HoT_UpdateDispels()
+	end
+
 	if self.Role ~= role then
 		self.Role = role
 		self.TalentTree = talentTree
 		self.callbacks:Fire("RoleChanged")
 	end
 
-	if E.myclass == "SHAMAN" and self.DispelClasses and self.DispelClasses[self.myclass] then
+	if type(GetUnitSubclass) ~= "function" and E.myclass == "SHAMAN" and self.DispelClasses and self.DispelClasses[self.myclass] then -- HoT: see HoT_UpdateDispels
 		if talentTree == 3 and IsSpellKnown(51886) then
 			self.DispelClasses[self.myclass].Curse = true
 		else
@@ -265,6 +351,34 @@ function E:CheckRole(event)
 	if event == "SPELL_UPDATE_USABLE" then
 		self:UnregisterEvent(event)
 	end
+end
+
+-- HoT: classless; the debuff types you can dispel come from the dispel spells you know, not from a class list.
+-- GetSpellInfo(name) only returns something for spells in your spellbook. Stock dispels only: HoT spells with
+-- other names aren't recognised.
+local HOT_DISPEL_SPELLS = {
+	[4987]  = {Poison = true, Magic = true, Disease = true}, -- Cleanse
+	[1152]  = {Poison = true, Disease = true},               -- Purify
+	[527]   = {Magic = true},                                -- Dispel Magic
+	[528]   = {Disease = true},                              -- Cure Disease
+	[552]   = {Disease = true},                              -- Abolish Disease
+	[475]   = {Curse = true},                                -- Remove Curse (mage)
+	[2782]  = {Curse = true},                                -- Remove Curse (druid)
+	[8946]  = {Poison = true},                               -- Cure Poison (druid)
+	[2893]  = {Poison = true},                               -- Abolish Poison
+	[526]   = {Poison = true, Disease = true},               -- Cure Toxins
+	[51886] = {Poison = true, Disease = true, Curse = true}, -- Cleanse Spirit
+}
+
+function E:HoT_UpdateDispels()
+	local known = {}
+	for spellID, types in pairs(HOT_DISPEL_SPELLS) do
+		local name = GetSpellInfo(spellID)
+		if name and GetSpellInfo(name) then
+			for debuffType in pairs(types) do known[debuffType] = true end
+		end
+	end
+	self.DispelClasses[self.myclass] = known
 end
 
 function E:IsDispellableByMe(debuffType)
@@ -538,6 +652,17 @@ end
 function E:LoadAPI()
 	self:RegisterEvent("PLAYER_LOGIN")
 	self:RegisterEvent("PLAYER_LEVEL_UP")
+	-- HoT: archetype arrives / changes (see E:HoT_ArchetypeUpdate)
+	if type(GetUnitSubclass) == "function" then
+		-- HoT: role and dispels come from your group role, stats and spellbook (see E:CheckRole)
+		self:RegisterEvent("SPELLS_CHANGED", "CheckRole")
+		self:RegisterEvent("PLAYER_ROLES_ASSIGNED", "CheckRole")
+		self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", "CheckRole")
+		self:RegisterEvent("UNIT_LEVEL", "HoT_ArchetypeUpdate")
+		for _, event in ipairs({"HOT_TALENT_LEARN_RESPONSE", "HOT_TALENT_RESET", "HOT_TALENT_LEARNT_UPDATE"}) do
+			pcall(self.RegisterEvent, self, event, "HoT_ArchetypeUpdate")
+		end
+	end
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
 	self:RegisterEvent("SPELL_UPDATE_USABLE", "CheckRole")
 	self:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED", "CheckRole")

@@ -263,7 +263,7 @@ end
 function NP:UnitClass(frame, unitType)
 	if unitType == "FRIENDLY_PLAYER" then
 		if frame.unit then
-			local _, class = UnitClass(frame.unit)
+			local class = E:HoTClassToken(frame.unit) -- HoT: archetype
 			if class then
 				return class
 			end
@@ -1257,7 +1257,7 @@ function NP:TogleTestFrame(unitType)
 		elseif unitType == "FRIENDLY_PLAYER" then
 			unitFrame.oldHealthBar:SetStatusBarColor(0, 0, 1)
 		else
-			local color = RAID_CLASS_COLORS[E.myclass]
+			local color = E:MyClassColor() -- HoT: archetype
 			unitFrame.oldHealthBar:SetStatusBarColor(color.r, color.g, color.b)
 		end
 
@@ -1376,7 +1376,8 @@ E:RegisterModule(NP:GetName(), InitializeCallback)
 
 
 -- HoT progression refresh for visible plates after cache updates
-C_Timer.After(3, function()
+-- HoT: C_Timer doesn't exist on 3.3.5 (it only worked when another addon's polyfill loaded first); use E:Delay
+E:Delay(3, function()
 	if type(UpdateInjectorLevel) == "function" then
 		hooksecurefunc("UpdateInjectorLevel", function()
 			if NP and NP.ForEachVisiblePlate then

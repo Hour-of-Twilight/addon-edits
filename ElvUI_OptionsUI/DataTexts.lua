@@ -128,6 +128,7 @@ E.Options.args.datatexts = {
 						goldFormat = {
 							order = 6,
 							type = "select",
+							hidden = function() return type(GetUnitSubclass) == "function" end, -- HoT: no money on Hour of Twilight
 							name = L["Gold Format"],
 							desc = L["The display format of the money text that is shown in the gold datatext and its tooltip."],
 							values = {
@@ -142,6 +143,7 @@ E.Options.args.datatexts = {
 						goldCoins = {
 							order = 7,
 							type = "toggle",
+							hidden = function() return type(GetUnitSubclass) == "function" end, -- HoT: no money on Hour of Twilight
 							name = L["Show Coins"],
 							desc = L["Use coin icons instead of colored text."]
 						}
