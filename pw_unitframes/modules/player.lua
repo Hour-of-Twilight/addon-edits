@@ -81,7 +81,8 @@ function __PlayerFrame_ToPlayerArt(self)
 	if not uconfig.level then PlayerLevelText:SetAlpha(0) end
 	if not uconfig.petname then PetName:SetAlpha(0) end
 	-- style rune orbs:
-	if RuneFrame and HoT_SubClassFromUnit('player') == 'DEATHKNIGHT' then
+	-- HoT: classless; style the runes whenever the game shows them for this character, not by class
+	if RuneFrame and RuneFrame:IsShown() then
 		RuneFrame:ClearAllPoints()
 		RuneFrame.anchor = addon.c_anchor(RuneFrame,'Runes',RuneFrame:GetName(),uconfig.runeanchor,140,40)
 		RuneFrame:SetScale(uconfig.runescale)

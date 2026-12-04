@@ -411,7 +411,10 @@ local function CreatePartyAuras()
 		-- debuffs first row:
 		for k = 1, MAX_PARTY_DEBUFFS, 1 do
 			debuffs = _G[party..'Debuff'..k];
-			if not partybuffs.show_debuffs then debuffs:SetAlpha(0); return end
+			-- HoT: was "SetAlpha(0); return", which stopped styling after party 1's first debuff (members 2-4 kept
+			-- unstyled debuffs) and could only be decided at load. Style them all; visibility follows the setting,
+			-- also when changed in the options panel (addon.ApplySettings).
+			debuffs:SetAlpha(partybuffs.show_debuffs and 1 or 0)
 			debuffs:SetScale(partybuffs.debuffs_scale)
 			debuffs:SetFrameLevel(1)
 			debuffs:ClearAllPoints();

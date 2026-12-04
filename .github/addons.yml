@@ -53,6 +53,7 @@ addons:
     summary: Lightweight unit frames.
     website: https://github.com/Hour-of-Twilight/addon-edits
     mainFolder: pw_unitframes
+    hotMcp: 0.4.1
     folders:
       - pw_unitframes
 

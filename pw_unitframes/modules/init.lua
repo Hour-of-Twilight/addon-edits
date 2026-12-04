@@ -32,8 +32,12 @@ function event_:ADDON_LOADED()
 	-- create save data table:
 	_appdata['signin'] = true
 	table.assign_over(default_config, _appdata)
+
+	-- HoT: settings chosen in the options panel (modules/options.lua) override the config.lua defaults
+	if addon.LoadSettings then addon.LoadSettings() end
 	
 	addon:setup_anchor()
+	if addon.ApplySettings then addon.ApplySettings() end -- HoT: apply them to the frames
 	
 	collectgarbage('collect')
 	

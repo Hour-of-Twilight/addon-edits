@@ -80,6 +80,8 @@ end
 
 -- /* update healthbar */
 local function PartyTarget_UpdateHealth(self, unit)
+    -- HoT: show HoT's incoming heals and absorbs (this bar is 0-100%, so not HealPrediction_Attach)
+    if addon.HoTPred then addon.HoTPred.Update(self.healthbar, unit) end
     if (UnitIsGhost(unit)) then
 		self.healthbar:SetValue(0)
 		self.healthbar.text:SetText('|cffeed200Ghost|r')
@@ -102,7 +104,7 @@ local function PartyTarget_UpdateHealth(self, unit)
 		end
 		local class = HoT_SubClassFromUnit(unit)
 		local color = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class] or RAID_CLASS_COLORS[class];
-		if class then
+		if class and color then -- HoT: guard unknown tokens
 			self.healthbar:SetStatusBarColor(color.r*1.18, color.g*1.18, color.b*1.18)
 		end
 	elseif UnitExists(unit) and not UnitIsPlayer(unit) and unit == self.unit then
@@ -123,7 +125,8 @@ local function PartyTarget_UpdatePower(self, unit)
 	local powerType = UnitPowerType(unit)
 	local color = PowerBarColor[powerType] or PowerBarColor['MANA']
 	self.manabar:SetStatusBarColor(color.r, color.g, color.b)
-	self.manabar:SetValue(floor(UnitPower(unit,powerType)/UnitPowerMax(unit,powerType) * 100))
+	local maxPower = UnitPowerMax(unit,powerType) -- HoT: can be 0 before the unit's data arrives
+	self.manabar:SetValue(maxPower > 0 and floor(UnitPower(unit,powerType)/maxPower * 100) or 0)
 end
 
 -- /* update fade */
@@ -139,7 +142,12 @@ end
 
 -- /* update portraits */
 local function PartyTarget_UpdatePortrait(self, unit)
-	if UnitIsPlayer(self.unit) and config.global.classportraits then
+	local hotIcon = UnitIsPlayer(self.unit) and config.global.classportraits and HoT_ArchetypeIconFromUnit(self.unit)
+	if hotIcon then
+		-- HoT: archetype icon instead of the stock class sheet (which shows the warrior icon for HoT tokens)
+		self.portrait:SetTexture(hotIcon)
+		self.portrait:SetTexCoord(.08,.92,.08,.92)
+	elseif UnitIsPlayer(self.unit) and config.global.classportraits then
 		local class = CLASS_ICON_TCOORDS[select(2, UnitClass(self.unit))]
 		self.portrait:SetTexture(squareicn)
 		self.portrait:SetTexCoord(unpack(class))
@@ -152,6 +160,7 @@ end
 function __PartyTarget_OnUpdate(self)
 	local unit = 'party'..self:GetID()..'target'
 	local frame = _G['PartyTargetFrame'..self:GetID()]
+	if not uconfig.partytargets then return end -- HoT: turned off in the options panel
 	if UnitExists(unit) then
 		SetPortraitTexture(frame.portrait, unit)
 		PartyTarget_UpdateName(frame, unit)
@@ -260,7 +269,9 @@ if uconfig.arenatargets and e_arena then
 end
 
 -- /* setup party target */
-if uconfig.partytargets and e_party then
+-- HoT: always created (when party frames are on) so the options panel can turn them on and off; the saved
+-- setting isn't known yet while this file loads. Shown/hidden by addon.ApplySettings (modules/options.lua).
+if e_party then
 	for i=1, MAX_PARTY_MEMBERS do
 		c_target(i, 'PartyMemberFrame', 'party', 'PartyTargetFrame')
 		local partytarget = _G['PartyTargetFrame'..i]
