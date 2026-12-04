@@ -1,0 +1,4 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="merchant_frame.lua"/>
+    <Script file="buyback_undo.lua"/>
+</Ui>

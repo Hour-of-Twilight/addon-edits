@@ -24,6 +24,11 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **Details_TimeLine** — Timeline display plugin
 - **Details_TinyThreat** — Compact threat display
 
+### DragonUI Suite
+
+- **DragonUI** - Retail-style interface with an editor mode
+- **DragonUI_Options** - DragonUI configuration panel
+
 ### ElvUI Suite
 
 - **ElvUI** — Comprehensive UI replacement framework
