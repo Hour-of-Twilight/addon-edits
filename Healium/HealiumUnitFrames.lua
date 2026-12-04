@@ -463,6 +463,11 @@ function HealiumUnitFrames_Button_OnHide(self)
 		end
 		self.TargetUnit = nil
 	end
+	-- HoT: this frame no longer shows a unit, so no heal prediction on its health bar
+	if self.HealthBar and self.HealthBar.unit then
+		self.HealthBar.unit = nil
+		if HealPrediction_SetDirty then HealPrediction_SetDirty(self.HealthBar) end
+	end
 
 end	
 
@@ -823,6 +828,11 @@ function Healium_HealthStatusBar_OnLoad(self)
 	-- the name text
 	self:SetFrameLevel(self:GetFrameLevel() - 1)
 
+	-- HoT: show HoT's incoming heals and absorb shields on this health bar (horizontal, in health points).
+	-- The unit is kept in step in Healium_UpdateUnitHealth and HealiumUnitFrames_Button_OnHide.
+	if HealPrediction_Attach then
+		HealPrediction_Attach(self)
+	end
 end
 
 function Healium_ManaStatusBar_OnLoad(self)

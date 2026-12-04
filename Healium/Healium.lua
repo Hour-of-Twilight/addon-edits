@@ -231,6 +231,11 @@ function Healium_UpdateUnitHealth(UnitName, NamePlate)
 		NamePlate.HPText:SetText( format("%.1i%%", HPPercent*100))
 	end
 	
+	-- HoT: keep HoT's heal prediction on this bar pointed at the unit it shows
+	if NamePlate.HealthBar.unit ~= UnitName then
+		NamePlate.HealthBar.unit = UnitName
+		if HealPrediction_SetDirty then HealPrediction_SetDirty(NamePlate.HealthBar) end
+	end
 	NamePlate.HealthBar:SetMinMaxValues(0,MaxHealth)
 	NamePlate.HealthBar:SetValue(Health)
 	
