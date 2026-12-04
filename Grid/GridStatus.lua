@@ -326,6 +326,18 @@ function GridStatus:FillColorOptions(options)
 	end
 
 	local colors = self.db.profile.colors
+	-- HoT: Grid saves each class colour the first time it sees it and never reads RAID_CLASS_COLORS again.
+	-- Profiles from earlier versions can hold stale archetype colours (Savage was saved as Shaman blue),
+	-- so refresh the seven HoT colours from HoT's current ones once per profile. Later changes are kept.
+	if Grid.IS_HOT and colors.hotArchetypeColors ~= 1 then
+		for _, entry in ipairs(Grid.HOT_CLASSES) do
+			local c = classcolor[entry.token]
+			if c then
+				colors[entry.token] = { r = c.r, g = c.g, b = c.b }
+			end
+		end
+		colors.hotArchetypeColors = 1
+	end
 	for class in pairs(classcolor) do
 		if not colors[class] then
 			colors[class] = classcolor[class]

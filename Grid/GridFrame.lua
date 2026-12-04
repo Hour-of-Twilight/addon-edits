@@ -341,6 +341,7 @@ function GridFrameClass.prototype:PlaceIndicators()
 			f.Text2:SetPoint("TOP", f, "CENTER")
 		end
 	end
+	self:HoTUpdateAbsorb() -- HoT: size or orientation changed
 end
 
 function GridFrameClass.prototype:SetBorderSize(borderSize)
@@ -473,6 +474,7 @@ function GridFrameClass.prototype:SetBar(value, max)
 		max = 100
 	end
 	self.frame.Bar:SetValue(value / max * 100)
+	self:HoTUpdateAbsorb() -- HoT
 end
 
 function GridFrameClass.prototype:SetHealingBar(value, max)
@@ -481,6 +483,70 @@ function GridFrameClass.prototype:SetHealingBar(value, max)
 	end
 	self.frame.HealingBar:SetValue(value / max * 100)
 	self:UpdateHealingBarColor()
+	self:HoTUpdateAbsorb() -- HoT
+end
+
+-- HoT: absorb shields from the server (UnitGetTotalAbsorbs), drawn like HoT's own unit frames and following
+-- HoT's "Health Prediction" settings (healPredictionAbsorb, healPredictionAbsorbFullHealth,
+-- healPredictionAbsorbColor). Grid already draws incoming heals with its Healing Bar, so only the shield is
+-- added. Grid's bars are in percent and can be vertical, so HoT's HealPrediction_Attach can't be used.
+local function HoT_CVarOn(name, default)
+	local ok, v = pcall(GetCVar, name)
+	if not ok or v == nil or v == "" then return default end
+	return v ~= "0" and v ~= "false"
+end
+
+local function HoT_CVarColor(name)
+	local ok, v = pcall(GetCVar, name)
+	if not ok or type(v) ~= "string" or #v ~= 6 then
+		v = HEAL_PREDICTION_DEFAULT_COLORS and HEAL_PREDICTION_DEFAULT_COLORS[name] or "ffffff"
+	end
+	return (tonumber(v:sub(1, 2), 16) or 255) / 255, (tonumber(v:sub(3, 4), 16) or 255) / 255,
+		(tonumber(v:sub(5, 6), 16) or 255) / 255
+end
+
+function GridFrameClass.prototype:HoTUpdateAbsorb()
+	if not UnitGetTotalAbsorbs then return end
+	local f = self.frame
+	local tex = f.HoTAbsorb
+	if not tex then
+		-- under the bar's own fill and text, above the Healing Bar
+		tex = f.Bar:CreateTexture(nil, "BORDER")
+		tex:SetTexture("Interface\\RaidFrame\\Shield-Fill")
+		f.HoTAbsorb = tex
+	end
+	local unit = self.unit
+	local maxHealth = unit and UnitHealthMax(unit) or 0
+	local absorb = (unit and UnitExists(unit) and maxHealth > 0 and HoT_CVarOn("healPredictionAbsorb", true)
+		and not UnitIsDeadOrGhost(unit) and UnitGetTotalAbsorbs(unit)) or 0
+	if absorb <= 0 then tex:Hide() return end
+
+	-- start after the health and incoming heals Grid shows (both bars fill from the same edge, in percent)
+	local len = math.min(absorb / maxHealth, 1)
+	local a = math.max(f.Bar:GetValue(), f.HealingBar:GetValue()) / 100
+	if a + len > 1 then
+		if HoT_CVarOn("healPredictionAbsorbFullHealth", false) then
+			a = 1 - len
+		else
+			len = 1 - a
+		end
+	end
+	local vertical = self.orientation ~= "HORIZONTAL"
+	local size = vertical and f.Bar:GetHeight() or f.Bar:GetWidth()
+	if len <= 0 or size <= 0 then tex:Hide() return end
+
+	tex:ClearAllPoints()
+	if vertical then
+		tex:SetPoint("BOTTOMLEFT", f.Bar, "BOTTOMLEFT", 0, a * size)
+		tex:SetPoint("BOTTOMRIGHT", f.Bar, "BOTTOMRIGHT", 0, a * size)
+		tex:SetHeight(len * size)
+	else
+		tex:SetPoint("TOPLEFT", f.Bar, "TOPLEFT", a * size, 0)
+		tex:SetPoint("BOTTOMLEFT", f.Bar, "BOTTOMLEFT", a * size, 0)
+		tex:SetWidth(len * size)
+	end
+	tex:SetVertexColor(HoT_CVarColor("healPredictionAbsorbColor"))
+	tex:Show()
 end
 
 function GridFrameClass.prototype:SetBarColor(r, g, b, a)
@@ -1199,6 +1265,22 @@ function GridFrame:OnEnable()
 	self:RegisterEvent("UNIT_ENTERED_VEHICLE", "UpdateFrameUnits")
 	self:RegisterEvent("UNIT_EXITED_VEHICLE", "UpdateFrameUnits")
 	self:RegisterEvent("Grid_RosterUpdated", "UpdateFrameUnits")
+
+	-- HoT: redraw absorb shields when they change, or when the player changes HoT's Health Prediction settings
+	if UnitGetTotalAbsorbs and not self.hotAbsorbEvents then
+		local ev = CreateFrame("Frame")
+		pcall(ev.RegisterEvent, ev, "UNIT_ABSORB_AMOUNT_CHANGED")
+		ev:RegisterEvent("UNIT_MAXHEALTH")
+		ev:RegisterEvent("CVAR_UPDATE")
+		ev:SetScript("OnEvent", function(_, event, unit)
+			for _, frame in pairs(GridFrame.registeredFrames) do
+				if event == "CVAR_UPDATE" or frame.unit == unit then
+					frame:HoTUpdateAbsorb()
+				end
+			end
+		end)
+		self.hotAbsorbEvents = ev
+	end
 
 	if media then
 		media.RegisterCallback(self, "LibSharedMedia_Registered", "LibSharedMedia_Update")

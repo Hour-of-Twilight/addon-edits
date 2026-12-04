@@ -22,17 +22,19 @@
 ## SavedVariables: GridDB
 
 #@no-lib-strip@
+# HoT: Ace2 (r1094, unchanged) now ships inside Grid, so the separate Ace2 addon is no longer needed.
+# AceLibrary includes LibStub itself.
 # Libs\LibStub\LibStub.lua
-# Libs\AceLibrary\AceLibrary.lua
-# Libs\AceOO-2.0\AceOO-2.0.lua
-# Libs\AceAddon-2.0\AceAddon-2.0.lua
-# Libs\AceConsole-2.0\AceConsole-2.0.lua
-# Libs\AceEvent-2.0\AceEvent-2.0.lua
-# Libs\AceDB-2.0\AceDB-2.0.lua
-# Libs\AceHook-2.1\AceHook-2.1.lua
-# Libs\AceLocale-2.2\AceLocale-2.2.lua
-# Libs\AceDebug-2.0\AceDebug-2.0.lua
-# Libs\AceModuleCore-2.0\AceModuleCore-2.0.lua
+Libs\AceLibrary\AceLibrary.lua
+Libs\AceOO-2.0\AceOO-2.0.lua
+Libs\AceAddon-2.0\AceAddon-2.0.lua
+Libs\AceConsole-2.0\AceConsole-2.0.lua
+Libs\AceEvent-2.0\AceEvent-2.0.lua
+Libs\AceDB-2.0\AceDB-2.0.lua
+Libs\AceHook-2.1\AceHook-2.1.lua
+Libs\AceLocale-2.2\AceLocale-2.2.lua
+Libs\AceDebug-2.0\AceDebug-2.0.lua
+Libs\AceModuleCore-2.0\AceModuleCore-2.0.lua
 # 
 # Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
 # Libs\Dewdrop-2.0\Dewdrop-2.0.lua
@@ -80,3 +82,6 @@ GridStatusReadyCheck.lua
 GridStatusTarget.lua
 GridStatusVehicle.lua
 GridStatusVoiceComm.lua
+
+# HoT: settings panel in HoT's Settings window (Esc > Settings > AddOns > Grid)
+GridOptionsPanel.lua
