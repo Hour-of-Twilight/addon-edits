@@ -131,3 +131,12 @@ addons:
     folders:
       - VuhDo
       - VuhDoOptions
+
+  - id: tbag
+    name: TBag
+    summary: All-in-one bag and bank window with automatic sorting.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: TBag
+    hotMcp: 0.4.1
+    folders:
+      - TBag

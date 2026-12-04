@@ -48,6 +48,7 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **HoT_UIBridge** — Custom bridge addon for Hour of Twilight server-specific APIs
 - **Peggle** — Peggle minigame
 - **pw_unitframes** — Alternative unit frame addon
+- **TBag** — All-in-one bag and bank window with automatic sorting
 - **VuhDo** / **VuhDoOptions** — Click-heal raid frames and their options panel
 
 ## Installation
