@@ -39,6 +39,13 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **ElvUI_OptionsUI** — ElvUI configuration panel
 - **ElvUI_ToxiUI** — ToxiUI profile/layout for ElvUI
 
+### WeakAuras Suite
+
+- **WeakAuras** — Custom on-screen alerts for buffs, cooldowns, procs and more
+- **WeakAurasOptions** — WeakAuras configuration panel
+- **WeakAurasArchive** — Stores old versions of auras for WeakAuras' update feature
+- **WeakAurasModelPaths** — 3D model path data for the WeakAuras model picker
+
 ### Other
 
 - **Bejeweled** — Bejeweled minigame

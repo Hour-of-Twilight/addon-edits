@@ -140,3 +140,14 @@ addons:
     hotMcp: 0.4.1
     folders:
       - TBag
+
+  - id: weakauras
+    name: WeakAuras
+    summary: Custom on-screen alerts for buffs, cooldowns, procs and more.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: WeakAuras
+    folders:
+      - WeakAuras
+      - WeakAurasOptions
+      - WeakAurasArchive
+      - WeakAurasModelPaths
