@@ -219,6 +219,8 @@ function FrameSettings:SetHasMoneyFrame(enable)
 end
 
 function FrameSettings:HasMoneyFrame()
+	-- HoT: players have no money on Hour of Twilight; no money frame in any Bagnon window (layout closes the gap)
+	if type(GetUnitSubclass) == 'function' then return false end
 	return self:GetDB():HasMoneyFrame()
 end
 

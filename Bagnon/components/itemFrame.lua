@@ -80,6 +80,13 @@ function ItemFrame:ITEM_LOCK_CHANGED(msg, bag, slot, ...)
 	end
 end
 
+-- HoT: upgrade arrow refresh (see UpdateEvents)
+function ItemFrame:HOT_ITEM_LEVEL_UPDATE(msg)
+	for i, item in self:GetAllItemSlots() do
+		item:Update()
+	end
+end
+
 function ItemFrame:BANK_OPENED(msg)
 	self:UpdateEverything()
 end
@@ -214,6 +221,8 @@ function ItemFrame:UpdateEvents()
 		--live item events
 		if not self:IsCached() then
 			self:RegisterEvent('ITEM_LOCK_CHANGED')
+			-- HoT: slot max item levels arrive after login and change on equip; redraw the upgrade arrows
+			pcall(self.RegisterEvent, self, 'HOT_ITEM_LEVEL_UPDATE')
 			
 			if hasBlizzQuestHighlight() then
 				self:RegisterEvent('QUEST_ACCEPTED')

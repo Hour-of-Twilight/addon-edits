@@ -32,6 +32,7 @@ addons:
     summary: All your bags in one window.
     website: https://github.com/Hour-of-Twilight/addon-edits
     mainFolder: Bagnon
+    hotMcp: 0.4.1
     folders:
       - Bagnon
       - Bagnon_Config

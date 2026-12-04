@@ -176,7 +176,13 @@ function FrameOptions:AddWidgets()
 	toggleMoneyFrame:SetPoint('TOPLEFT', toggleBagFrame, 'BOTTOMLEFT', 0, -CHECK_BUTTON_SPACING)
 
 	local toggleDBOFrame = self:CreateToggleDBOFrameCheckbox()
-	toggleDBOFrame:SetPoint('TOPLEFT', toggleMoneyFrame, 'BOTTOMLEFT', 0, -CHECK_BUTTON_SPACING)
+	if type(GetUnitSubclass) == 'function' then
+		-- HoT: players have no money on Hour of Twilight; hide the money frame option and close the gap
+		toggleMoneyFrame:Hide()
+		toggleDBOFrame:SetPoint('TOPLEFT', toggleBagFrame, 'BOTTOMLEFT', 0, -CHECK_BUTTON_SPACING)
+	else
+		toggleDBOFrame:SetPoint('TOPLEFT', toggleMoneyFrame, 'BOTTOMLEFT', 0, -CHECK_BUTTON_SPACING)
+	end
 
 	local toggleSearchFrame = self:CreateToggleSearchFrameCheckbox()
 	toggleSearchFrame:SetPoint('TOPLEFT', toggleDBOFrame, 'BOTTOMLEFT', 0, -CHECK_BUTTON_SPACING)

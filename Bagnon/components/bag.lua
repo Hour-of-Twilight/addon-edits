@@ -294,7 +294,10 @@ function Bag:UpdateBagTooltip()
 		if self:IsPurchasable() then
 			GameTooltip:SetText(BANK_BAG_PURCHASE, 1, 1, 1)
 			GameTooltip:AddLine(L.TipPurchaseBag)
-			SetTooltipMoney(GameTooltip, GetBankSlotCost(GetNumBankSlots()))
+			-- HoT: no money on Hour of Twilight (bank slots cost 0); don't show a price
+			if type(GetUnitSubclass) ~= 'function' then
+				SetTooltipMoney(GameTooltip, GetBankSlotCost(GetNumBankSlots()))
+			end
 		else
 			GameTooltip:SetText(EQUIP_CONTAINER, 1, 1, 1)
 		end
@@ -390,10 +393,13 @@ function Bag:PurchaseSlot()
 			end,
 
 			OnShow = function(self)
-				MoneyFrame_Update(self:GetName() .. 'MoneyFrame', GetBankSlotCost(GetNumBankSlots()))
+				if type(GetUnitSubclass) ~= 'function' then
+					MoneyFrame_Update(self:GetName() .. 'MoneyFrame', GetBankSlotCost(GetNumBankSlots()))
+				end
 			end,
 
-			hasMoneyFrame = 1,
+			-- HoT: no money on Hour of Twilight (bank slots cost 0); no price in the confirmation
+			hasMoneyFrame = (type(GetUnitSubclass) ~= 'function') and 1 or nil,
 			timeout = 0,
 			hideOnEscape = 1,
 		}
