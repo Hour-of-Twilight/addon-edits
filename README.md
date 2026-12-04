@@ -39,6 +39,17 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **ElvUI_OptionsUI** — ElvUI configuration panel
 - **ElvUI_ToxiUI** — ToxiUI profile/layout for ElvUI
 
+### X-Perl UnitFrames Suite
+
+- **XPerl** — X-Perl unit frames core, shared by all the frames below
+- **XPerl_Player** / **XPerl_PlayerPet** / **XPerl_PlayerBuffs** — Player, player pet and player buff frames
+- **XPerl_Target** / **XPerl_TargetTarget** — Target, focus and target's target frames
+- **XPerl_Party** / **XPerl_PartyPet** — Party and party pet frames
+- **XPerl_RaidFrames** / **XPerl_RaidPets** — Raid and raid pet frames
+- **XPerl_RaidAdmin** / **XPerl_RaidHelper** / **XPerl_RaidMonitor** — Raid tools (roster check, tank targets, raid health monitor)
+- **XPerl_ArcaneBar** / **XPerl_CustomHighlight** — Cast bars and custom highlighting
+- **XPerl_Options** / **XPerl_Tutorial** — Options panel (`/xperl`) and tutorial
+
 ### Other
 
 - **Bejeweled** — Bejeweled minigame
