@@ -103,3 +103,31 @@ addons:
     folders:
       - DragonUI
       - DragonUI_Options
+
+  - id: grid
+    name: Grid
+    summary: Compact grid of party and raid frames.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: Grid
+    hotMcp: 0.4.1
+    folders:
+      - Grid
+
+  - id: healium
+    name: Healium
+    summary: Party and raid frames with click-to-heal spell buttons.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: Healium
+    hotMcp: 0.4.1
+    folders:
+      - Healium
+
+  - id: vuhdo
+    name: VuhDo
+    summary: Raid frames with click healing, buff and debuff tracking.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: VuhDo
+    hotMcp: 0.4.1
+    folders:
+      - VuhDo
+      - VuhDoOptions

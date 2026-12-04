@@ -43,9 +43,12 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 
 - **Bejeweled** — Bejeweled minigame
 - **CompactRaidFrame** — Compact raid unit frames
+- **Grid** — Compact party/raid frame grid (ships its own Ace2 libraries)
+- **Healium** — Party/raid frames with click-to-heal spell buttons
 - **HoT_UIBridge** — Custom bridge addon for Hour of Twilight server-specific APIs
 - **Peggle** — Peggle minigame
 - **pw_unitframes** — Alternative unit frame addon
+- **VuhDo** / **VuhDoOptions** — Click-heal raid frames and their options panel
 
 ## Installation
 
