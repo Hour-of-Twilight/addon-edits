@@ -40,7 +40,8 @@
     </CheckedTexture>
   </CheckButton>
 
-  <Slider name="HorizontalSliderTemplate" orientation="HORIZONTAL" enableMouse="true" virtual="true" inherits="BackdropTemplate">
+  <!-- HoT: removed inherits="BackdropTemplate" (not a 3.3.5 template) -->
+  <Slider name="HorizontalSliderTemplate" orientation="HORIZONTAL" enableMouse="true" virtual="true">
     <HitRectInsets>
       <AbsInset left="0" right="0" top="-10" bottom="-10" />
     </HitRectInsets>

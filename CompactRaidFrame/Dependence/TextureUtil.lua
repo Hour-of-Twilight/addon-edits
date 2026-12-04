@@ -144,7 +144,7 @@ function CreateAtlasMarkup(atlasName, width, height, offsetX, offsetY, rVertexCo
     end
 end
 function CreateAtlasMarkupWithAtlasSize(atlasName, offsetX, offsetY, rVertexColor, gVertexColor, bVertexColor)
-    local atlasInfo = C_Texture.GetAtlasInfo(atlasName);
+    local atlasInfo = CompactRaidFrame_GetAtlasInfo(atlasName); -- HoT: addon's own atlases; C_Texture.GetAtlasInfo is native on HoT
     return CreateAtlasMarkup(atlasName, atlasInfo.width, atlasInfo.height, offsetX, offsetY, rVertexColor, gVertexColor, bVertexColor);
 end
 

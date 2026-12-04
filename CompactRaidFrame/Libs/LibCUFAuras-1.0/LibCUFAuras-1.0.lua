@@ -7,7 +7,7 @@ local tinsert = table.insert;
 local tremove = table.remove;
 
 local CLASS_AURAS          = lib.CLASS_AURAS;
-local CanApplyAuras        = lib.UNIT_CAN_APPLY_AURAS[select(2, UnitClass("player"))];
+local CanApplyAuras        = lib.UNIT_CAN_APPLY_AURAS[select(2, UnitClass("player"))] or lib.UNIT_CAN_APPLY_AURAS["TIMEWALKER"]; -- HoT: fall back for unknown class tokens
 
 lib.CASHE = {};
 lib.callbacksUsed = {};

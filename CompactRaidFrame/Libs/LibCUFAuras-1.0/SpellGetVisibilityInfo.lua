@@ -4,6 +4,20 @@ if ( version > 1 ) then return end
 
 local PLAYER_CLASS = select(2, UnitClass("player"));
 
+-- HoT: classless. Any player can have the spells behind these auras, so the per-class checks
+-- below are true for everyone on HoT (the player's UnitClass token may also be a stale stock class).
+local IS_HOT = type(GetUnitSubclass) == "function";
+local function IsPlayerClass(token)
+    return IS_HOT or PLAYER_CLASS == token;
+end
+
+-- HoT: some of these WotLK spell ids do not exist on HoT, and GetSpellInfo returns nil for them. A nil table
+-- key aborts this whole file (and with it the rest of the library), so missing spells get a key no real
+-- spell name can match.
+local function SpellKey(spellID)
+    return GetSpellInfo(spellID) or ("HoT-missing-spell:" .. spellID);
+end
+
 local function SetRaidCombatInfo(hasCustom, alwaysShowMine, showForMySpec)
     return {
         hasCustom = hasCustom, -- whether the spell visibility should be customized, if false it means always display
@@ -15,198 +29,198 @@ end
 local CLASS_AURAS = {
     --== PRIEST ==--
     -- Weakened Soul
-    [GetSpellInfo(6788)] = {
-        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, PLAYER_CLASS == "PRIEST", PLAYER_CLASS == "PRIEST"),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, PLAYER_CLASS == "PRIEST", PLAYER_CLASS == "PRIEST"),
+    [SpellKey(6788)] = {
+        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, IsPlayerClass "PRIEST", IsPlayerClass "PRIEST"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, IsPlayerClass "PRIEST", IsPlayerClass "PRIEST"),
     },
     -- Divine Spirit
-    [GetSpellInfo(48073)] = {
+    [SpellKey(48073)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "PRIEST"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "PRIEST"),
     },
     -- Prayer of Spirit
-    [GetSpellInfo(48074)] = {
+    [SpellKey(48074)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "PRIEST"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "PRIEST"),
     },
     -- Shadow Protection
-    [GetSpellInfo(48169)] = {
+    [SpellKey(48169)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "PRIEST"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "PRIEST"),
     },
     -- Prayer of Shadow Protection
-    [GetSpellInfo(48170)] = {
+    [SpellKey(48170)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "PRIEST"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "PRIEST"),
     },
     -- Prayer of Fortitude
-    [GetSpellInfo(48162)] = {
+    [SpellKey(48162)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "PRIEST"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "PRIEST"),
     },
     -- Power Word: Fortitude
-    [GetSpellInfo(48161)] = {
+    [SpellKey(48161)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "PRIEST"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "PRIEST"),
     },
 
     --== DEATHKNIGHT ==--
     -- Winter Horn
-    [GetSpellInfo(57623)] = {
+    [SpellKey(57623)] = {
         ["RAID_INCOMBAT"]   = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "DEATHKNIGHT"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "DEATHKNIGHT"),
     },
     -- Path of Frost
-    [GetSpellInfo(3714)] = {
+    [SpellKey(3714)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "DEATHKNIGHT"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "DEATHKNIGHT"),
     },
 
     --== PALADIN ==--
     -- Blessing of Kings
-    [GetSpellInfo(20217)] = {
+    [SpellKey(20217)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "PALADIN"),
     },
     -- Greater Blessing of Kings
-    [GetSpellInfo(25898)] = {
+    [SpellKey(25898)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "PALADIN"),
     },
     -- Blessing of Wisdom
-    [GetSpellInfo(48936)] = {
+    [SpellKey(48936)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "PALADIN"),
     },
     -- Greater Blessing of Wisdom
-    [GetSpellInfo(48938)] = {
+    [SpellKey(48938)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "PALADIN"),
     },
     -- Blessing of Might
-    [GetSpellInfo(48932)] = {
+    [SpellKey(48932)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "PALADIN"),
     },
     -- Greater Blessing of Might
-    [GetSpellInfo(48934)] = {
+    [SpellKey(48934)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "PALADIN"),
     },
     -- Blessing of Sanctuary
-    [GetSpellInfo(20911)] = {
+    [SpellKey(20911)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "PALADIN"),
     },
     -- Greater Blessing of Sanctuary
-    [GetSpellInfo(25899)] = {
+    [SpellKey(25899)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "PALADIN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "PALADIN"),
     },
 
     --== DRUID ==--
     -- Mark of the Wild
-    [GetSpellInfo(48469)] = {
+    [SpellKey(48469)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "DRUID"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "DRUID"),
     },
     -- Gift of the Wild
-    [GetSpellInfo(48470)] = {
+    [SpellKey(48470)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "DRUID"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "DRUID"),
     },
     -- Thorns
-    [GetSpellInfo(53307)] = {
+    [SpellKey(53307)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "DRUID"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "DRUID"),
     },
 
     --== SHAMAN ==--
     -- Earth Shield
-    [GetSpellInfo(49284)] = {
-        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, true, PLAYER_CLASS == "SHAMAN"),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, PLAYER_CLASS == "SHAMAN"),
+    [SpellKey(49284)] = {
+        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, true, IsPlayerClass "SHAMAN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, true, IsPlayerClass "SHAMAN"),
     },
     -- Windfury Totem
-    [GetSpellInfo(8515)] = {
-        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, PLAYER_CLASS == "SHAMAN"),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "SHAMAN"),
+    [SpellKey(8515)] = {
+        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, IsPlayerClass "SHAMAN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "SHAMAN"),
     },
     -- Grounding Totem
-    [GetSpellInfo(8177)] = {
-        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, PLAYER_CLASS == "SHAMAN"),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "SHAMAN"),
+    [SpellKey(8177)] = {
+        ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, IsPlayerClass "SHAMAN"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "SHAMAN"),
     },
 
     --== WARRIOR ==--
     -- Battle Shout
-    [GetSpellInfo(47436)] = {
+    [SpellKey(47436)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "WARRIOR"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "WARRIOR"),
     },
     -- Commanding Shout
-    [GetSpellInfo(47440)] = {
+    [SpellKey(47440)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "WARRIOR"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "WARRIOR"),
     },
 
     --== MAGE ==--
     -- Arcane Intellect
-    [GetSpellInfo(42995)] = {
+    [SpellKey(42995)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "MAGE"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "MAGE"),
     },
     -- Dalaran Intellect
-    [GetSpellInfo(61024)] = {
+    [SpellKey(61024)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "MAGE"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "MAGE"),
     },
     -- Dalaran Brilliance
-    [GetSpellInfo(61316)] = {
+    [SpellKey(61316)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "MAGE"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "MAGE"),
     },
     -- Arcane Brilliance
-    [GetSpellInfo(43002)] = {
+    [SpellKey(43002)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "MAGE"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "MAGE"),
     },
     -- Dampen Magic
-    [GetSpellInfo(43015)] = {
+    [SpellKey(43015)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "MAGE"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "MAGE"),
     },
     -- Focus Magic
-    [GetSpellInfo(54646)] = {
+    [SpellKey(54646)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "MAGE"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "MAGE"),
     },
 
     --== WARLOCK ==--
     -- Unending Breath
-    [GetSpellInfo(5697)] = {
+    [SpellKey(5697)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
-        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, PLAYER_CLASS == "WARLOCK"),
+        ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, IsPlayerClass "WARLOCK"),
     },
 
     --== ANY DEBUFF SPELLS ==--
     -- Chill of the Throne
-    [GetSpellInfo(69127)] = {
+    [SpellKey(69127)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
         ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, true),
     },
     -- Deserter
-    [GetSpellInfo(26013)] = {
+    [SpellKey(26013)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
         ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, true),
     },
     -- Strange Feeling
-    [GetSpellInfo(31694)] = {
+    [SpellKey(31694)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
         ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, false),
     },
     -- Quel'Delar's Compulsion
-    [GetSpellInfo(70013)] = {
+    [SpellKey(70013)] = {
         ["RAID_INCOMBAT"]    = SetRaidCombatInfo(true, false, false),
         ["RAID_OUTOFCOMBAT"] = SetRaidCombatInfo(true, false, false),
     },

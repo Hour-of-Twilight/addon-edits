@@ -44,6 +44,7 @@ addons:
     summary: Compact raid frames.
     website: https://github.com/Hour-of-Twilight/addon-edits
     mainFolder: CompactRaidFrame
+    hotMcp: 0.4.1
     folders:
       - CompactRaidFrame
 

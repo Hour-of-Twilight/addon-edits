@@ -33,6 +33,10 @@ function CompactUnitFrame_OnLoad(self)
     self:RegisterEvent("UNIT_OTHER_PARTY_CHANGED");
     self:RegisterEvent("UNIT_FLAGS");
     self:RegisterEvent("PARTY_MEMBERS_CHANGED");
+    -- HoT: player archetype changes (pcall: these events only exist on HoT)
+    pcall(self.RegisterEvent, self, "HOT_TALENT_LEARN_RESPONSE");
+    pcall(self.RegisterEvent, self, "HOT_TALENT_RESET");
+    pcall(self.RegisterEvent, self, "HOT_TALENT_LEARNT_UPDATE");
 
     -- also see CompactUnitFrame_UpdateUnitEvents for more events
     self.maxBuffs = 0;
@@ -74,6 +78,11 @@ function CompactUnitFrame_OnEvent(self, event, ...)
         CompactUnitFrame_UpdatePowerColor(self);
         CompactUnitFrame_UpdateHealthColor(self);
         CompactUnitFrame_UpdateStatusText(self);
+    elseif ( event == "HOT_TALENT_LEARN_RESPONSE" or event == "HOT_TALENT_RESET" or event == "HOT_TALENT_LEARNT_UPDATE" ) then
+        -- HoT: spending the first talent point (or a reset) changes the player's archetype colour
+        if ( self.unit and UnitIsUnit(self.unit, "player") ) then
+            CompactUnitFrame_UpdateHealthColor(self);
+        end
     else
 
         local unitMatches = arg1 == self.unit or arg1 == self.displayedUnit;
@@ -129,6 +138,8 @@ function CompactUnitFrame_OnEvent(self, event, ...)
                 CompactUnitFrame_UpdateHealPrediction(self);
             elseif ( event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" ) then
                 CompactUnitFrame_UpdateHealPrediction(self);
+            elseif ( event == "UNIT_LEVEL" ) then
+                CompactUnitFrame_UpdateHealthColor(self); -- HoT: archetype known/changed
             elseif ( event == "PLAYER_FLAGS_CHANGED" ) then
                 CompactUnitFrame_UpdateStatusText(self);
             elseif ( event == "UNIT_FLAGS" ) then
@@ -236,6 +247,10 @@ function CompactUnitFrame_UpdateUnitEvents(frame)
     frame:RegisterEvent("UNIT_THREAT_SITUATION_UPDATE");
     frame:RegisterEvent("UNIT_THREAT_LIST_UPDATE");
     frame:RegisterEvent("UNIT_HEAL_PREDICTION");
+    -- HoT: the server sends absorbs and heal absorbs; the archetype (class colour) arrives with UNIT_LEVEL
+    pcall(frame.RegisterEvent, frame, "UNIT_ABSORB_AMOUNT_CHANGED");
+    pcall(frame.RegisterEvent, frame, "UNIT_HEAL_ABSORB_AMOUNT_CHANGED");
+    frame:RegisterEvent("UNIT_LEVEL");
     frame:RegisterEvent("PLAYER_FLAGS_CHANGED");
 end
 
@@ -387,7 +402,7 @@ function CompactUnitFrame_UpdateHealthColor(frame)
             r, g, b = healthBarColorOverride.r, healthBarColorOverride.g, healthBarColorOverride.b;
         else 
             --Try to color it by class.
-            local localizedClass, englishClass = UnitClass(frame.unit);
+            local localizedClass, englishClass = CompactRaidFrame_UnitClass(frame.unit); -- HoT: archetype colour for players
             local classColor = RAID_CLASS_COLORS[englishClass];
             --debug
             --classColor = RAID_CLASS_COLORS["PRIEST"];
@@ -1286,7 +1301,8 @@ end
 
 do
     local _, classFilename = UnitClass("player");
-    if ( classFilename == "PALADIN" ) then
+    -- HoT: classless; any player can have the spells that apply Forbearance, so always show it
+    if ( classFilename == "PALADIN" or CompactRaidFrame_IsHoT ) then
         CompactUnitFrame_Util_IsPriorityDebuff = function(...)
             local spellId = select(10, ...);
             local isForbearance = (spellId == 25771);

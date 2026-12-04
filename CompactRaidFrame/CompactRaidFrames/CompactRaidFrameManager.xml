@@ -560,7 +560,8 @@
                 </Scripts>
               </Button>
               <Button name="$parentInitiateReadyCheck" inherits="UIMenuButtonStretchTemplate" text="READY_CHECK" parentKey="readyCheckButton">
-                <Size x="129" y="20" />
+                <!-- HoT: was 129 wide next to the (now hidden) 40-wide World Markers button; fill the row instead (85 + 85) -->
+                <Size x="170" y="20" />
                 <Anchors>
                   <Anchor point="TOPLEFT" relativeTo="$parentInitiateRolePoll" relativePoint="BOTTOMLEFT" x="0" y="0" />
                 </Anchors>
@@ -573,7 +574,8 @@
                   </OnClick>
                 </Scripts>
               </Button>
-              <Button name="$parentRaidWorldMarkerButton" inherits="UIMenuButtonStretchTemplate">
+              <!-- HoT: world (ground) markers don't exist in the 3.3.5 client; the button's actions were stubbed out, so it is hidden -->
+              <Button name="$parentRaidWorldMarkerButton" inherits="UIMenuButtonStretchTemplate" hidden="true">
                 <Size x="40" y="20" />
                 <Anchors>
                   <Anchor point="TOPLEFT" relativeTo="$parentInitiateReadyCheck" relativePoint="TOPRIGHT" x="0" y="0" />

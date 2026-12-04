@@ -9,8 +9,15 @@ local CONST_ATLAS_TILESHORIZ	= 7;
 local CONST_ATLAS_TILESVERT		= 8;
 local CONST_ATLAS_TEXTUREPATH	= 9;
 
-function C_Texture.GetAtlasInfo( atlas )
+-- HoT: the client has a native C_Texture.GetAtlasInfo for its own atlases; never replace it.
+-- This addon looks up its own atlases (Atlas.lua) through CompactRaidFrame_GetAtlasInfo instead.
+local nativeGetAtlasInfo = C_Texture.GetAtlasInfo;
+
+local function AddonGetAtlasInfo( atlas )
     assert(atlas, "C_Texture.GetAtlasInfo: AtlasName must be specified");
+    if ( nativeGetAtlasInfo and not ATLAS_INFO_STORAGE[atlas] ) then
+        return nativeGetAtlasInfo(atlas);
+    end
     assert(ATLAS_INFO_STORAGE[atlas], "C_Texture.GetAtlasInfo: Atlas named "..atlas.." does not exist");
     local info = ATLAS_INFO_STORAGE[atlas];
     return {
@@ -24,4 +31,9 @@ function C_Texture.GetAtlasInfo( atlas )
         tilesVertically 	= info[CONST_ATLAS_TILESVERT],
         filename 			= info[CONST_ATLAS_TEXTUREPATH],
     };
+end
+
+CompactRaidFrame_GetAtlasInfo = AddonGetAtlasInfo;
+if ( not nativeGetAtlasInfo ) then
+    C_Texture.GetAtlasInfo = AddonGetAtlasInfo;
 end

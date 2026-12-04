@@ -43,7 +43,7 @@ local function SetupPieceVisuals(piece, setupInfo, pieceLayout, textureKit, user
     SetupTextureCoordinates(piece, setupInfo, pieceLayout, userLayout);
     -- textureKit is optional, that's fine; but if it's nil the caller should ensure that there are no format specifiers in .atlas
     local atlasName = GetFinalNameFromTextureKit(pieceLayout.atlas, textureKit);
-    local info = C_Texture.GetAtlasInfo(atlasName);
+    local info = CompactRaidFrame_GetAtlasInfo(atlasName); -- HoT: addon's own atlases; C_Texture.GetAtlasInfo is native on HoT
     piece:SetHorizTile(info and info.tilesHorizontally or false);
     piece:SetVertTile(info and info.tilesVertically or false);
     piece:SetAtlas(atlasName, true);

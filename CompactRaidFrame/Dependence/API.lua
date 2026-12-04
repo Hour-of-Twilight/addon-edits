@@ -453,6 +453,9 @@ function UnitHasIncomingResurrection(unit)
     return LibResComm:IsUnitBeingRessed(UnitName(unit));
 end
 
+-- HoT: the client provides UnitGetIncomingHeals, UnitGetTotalAbsorbs and UnitGetTotalHealAbsorbs natively
+-- (server-accurate). Only define the library-based fallbacks on clients that lack them.
+if not UnitGetIncomingHeals then
 function UnitGetIncomingHeals(unit, healer)
     if not ( unit and HealComm ) then
         return;
@@ -464,7 +467,9 @@ function UnitGetIncomingHeals(unit, healer)
         return HealComm:GetHealAmount(UnitGUID(unit), HealComm.ALL_HEALS, GetTime() + 5);
     end
 end
+end
 
+if not UnitGetTotalAbsorbs then
 function UnitGetTotalAbsorbs(unit)
     if not ( unit and LibAbsorb ) then
         return;
@@ -472,9 +477,32 @@ function UnitGetTotalAbsorbs(unit)
 
     return LibAbsorb.UnitTotal(UnitGUID(unit));
 end
+end
 
+if not UnitGetTotalHealAbsorbs then
 function UnitGetTotalHealAbsorbs(unit) -- there is nothing like this in the WotLK patch
     return 0;
+end
+end
+
+-- HoT: Hour of Twilight is classless. A player's "class" is their archetype (picked by their
+-- first talent point); before that, or while the server has not answered yet, they are a Timewalker.
+-- The UnitClass token of a player is NOT used: it can be a stale stock class such as "WARRIOR".
+local HOT_ARCHETYPE_TOKENS = {
+    [12] = "TIMEWALKER", [13] = "SUB_WARDEN", [14] = "SUB_HISTORIAN", [15] = "SUB_WEAVER",
+    [16] = "SUB_WATCHER", [17] = "SUB_RANGER", [18] = "SUB_SAVAGE",
+};
+local IS_HOT = type(GetUnitSubclass) == "function";
+CompactRaidFrame_IsHoT = IS_HOT;
+
+function CompactRaidFrame_UnitClass(unit)
+    local name, token = UnitClass(unit);
+    if ( IS_HOT and token and UnitIsPlayer(unit) ) then
+        local id = GetUnitSubclass(unit);
+        token = HOT_ARCHETYPE_TOKENS[id or 12] or "TIMEWALKER";
+        name = GetTimewalkerSubclassStr and GetTimewalkerSubclassStr(id) or "Timewalker";
+    end
+    return name, token;
 end
 
 local LibGTConvertRole = {
@@ -485,7 +513,8 @@ local LibGTConvertRole = {
 };
 
 function GetSpecializationRole(specIndex)
-    if ( not LibGT ) then
+    -- HoT: custom talent tree; LibGroupTalents guesses roles from stock talents and gets them wrong
+    if ( not LibGT or IS_HOT ) then
         return "NONE";
     end
 
@@ -503,6 +532,10 @@ function UnitGroupRoles(unit)
         role = "HEALER";
     elseif ( isDamage ) then
         role = "DAMAGER";
+    elseif ( IS_HOT ) then
+        -- HoT: classless, custom talents. Neither the class token nor LibGroupTalents says anything about
+        -- a HoT player's role, so only roles assigned in the group (LFG/role check) are shown.
+        role = "NONE";
     else
         -- It makes no sense to use third-party methods to define a role if the role of this class is only one.
         local _,class = UnitClass(unit);
