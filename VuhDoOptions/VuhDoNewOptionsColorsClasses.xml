@@ -1,0 +1,189 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+<Script file="VuhDoNewOptionsColorsClasses.lua" />
+
+  <!-- HoT: Hour of Twilight is classless. The class colour swatches are Timewalker and the six
+       archetypes (VuhDo ids 30-36) instead of the ten WotLK classes, which no HoT player can be. -->
+  <Frame name="VuhDoNewOptionsColorsClassesTemplate" virtual="true">
+    <Frames>
+      <Frame name="$parentClassColorsPanel" inherits="VuhDoPanelTemplate">
+        <Size>
+          <AbsDimension x="230" y="241" />
+        </Size>
+        <Anchors>
+          <Anchor point="TOPLEFT">
+            <Offset>
+              <AbsDimension x="80" y="-64" />
+            </Offset>
+          </Anchor>
+        </Anchors>
+        <Frames>
+          <CheckButton name="$parentPetClassCheckButton" text="VUHDO_I18N_PET_CLASS" inherits="VuhDoCheckButtonTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="119" y="-192" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.petClassColor");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_228);
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
+            <Size>
+              <AbsDimension x="116" y="18" />
+            </Size>
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-7" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+            <Layers>
+              <Layer>
+                <FontString name="$parentLabel" text="VUHDO_I18N_CLASS_COLORS" inherits="VuDoDefaultTitleFontTemplate">
+                </FontString>
+              </Layer>
+            </Layers>
+          </Frame>
+
+          <Frame name="$parentTimewalkersTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-40" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##30");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_HEADER_TEXTS[30], VUHDO_HEADER_TEXTS[30]);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentWardensTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-78" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##31");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_HEADER_TEXTS[31], VUHDO_HEADER_TEXTS[31]);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentHistoriansTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-116" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##32");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_HEADER_TEXTS[32], VUHDO_HEADER_TEXTS[32]);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentWeaversTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-154" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##33");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_HEADER_TEXTS[33], VUHDO_HEADER_TEXTS[33]);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentWatchersTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="119" y="-40" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##34");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_HEADER_TEXTS[34], VUHDO_HEADER_TEXTS[34]);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentRangersTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="119" y="-78" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##35");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_HEADER_TEXTS[35], VUHDO_HEADER_TEXTS[35]);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentSavagesTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="119" y="-116" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##36");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_HEADER_TEXTS[36], VUHDO_HEADER_TEXTS[36]);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentPetsTexture" inherits="VuhDoColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-192" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_USER_CLASS_COLORS.##40");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_I18N_PETS, VUHDO_I18N_PETS);
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_239);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+        </Frames>
+      </Frame>
+
+    </Frames>
+  </Frame>
+</Ui>
