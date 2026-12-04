@@ -76,6 +76,7 @@ addons:
     summary: The Peggle minigame, playable in game.
     website: https://github.com/Hour-of-Twilight/addon-edits
     mainFolder: Peggle
+    hotMcp: 0.4.1
     folders:
       - Peggle
 
