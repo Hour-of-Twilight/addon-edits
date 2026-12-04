@@ -229,8 +229,118 @@ local function _VUHDO_updateIncHeal(aUnit)
 end
 
 
+-- HoT: absorb shields from the server (UnitGetTotalAbsorbs), drawn like HoT's own unit frames and
+-- following HoT's "Health Prediction" settings (healPredictionAbsorb, healPredictionAbsorbFullHealth,
+-- healPredictionAbsorbColor). VuhDo already draws incoming heals (bar 6, from the server's data), so only
+-- the shield is added: a second bar laid over bar 6 that copies its orientation and "invert growth", and
+-- starts where health plus incoming heals end.
+local function VUHDO_hotCVarOn(aName, aDefault)
+	local tOk, tValue = pcall(GetCVar, aName);
+	if (not tOk or tValue == nil or tValue == "") then
+		return aDefault;
+	end
+	return tValue ~= "0" and tValue ~= "false";
+end
+
+local function VUHDO_hotCVarColor(aName)
+	local tOk, tValue = pcall(GetCVar, aName);
+	if (not tOk or type(tValue) ~= "string" or #tValue ~= 6) then
+		tValue = HEAL_PREDICTION_DEFAULT_COLORS and HEAL_PREDICTION_DEFAULT_COLORS[aName] or "ffffff";
+	end
+	return (tonumber(tValue:sub(1, 2), 16) or 255) / 255, (tonumber(tValue:sub(3, 4), 16) or 255) / 255,
+		(tonumber(tValue:sub(5, 6), 16) or 255) / 255;
+end
+
+local function VUHDO_hotGetAbsorbBar(aButton)
+	local tIncBar = VUHDO_getHealthBar(aButton, 6);
+	local tBar = tIncBar["hotAbsorb"];
+	if (tBar == nil) then
+		tBar = CreateFrame("Frame", nil, tIncBar);
+		tBar:SetAllPoints(tIncBar);
+		VUHDO_repairStatusbar(tBar);
+		tBar["texture"]:SetTexture("Interface\\RaidFrame\\Shield-Fill");
+		tIncBar["hotAbsorb"] = tBar;
+	end
+	-- follow bar 6's orientation and growth (they change from the options)
+	if (tBar["txOrient"] ~= tIncBar["txOrient"]) then
+		tBar["texture"]:ClearAllPoints();
+		tBar["txOrient"] = tIncBar["txOrient"];
+	end
+	tBar["isInverted"] = tIncBar["isInverted"];
+	return tBar;
+end
+
+local function _VUHDO_hotUpdateAbsorb(aUnit)
+	local tUnitInfo = VUHDO_RAID[aUnit];
+	local tButtons = VUHDO_getUnitButtons(VUHDO_resolveVehicleUnit(aUnit));
+	if (tUnitInfo == nil or tButtons == nil) then
+		return;
+	end
+
+	local tAbsorb = 0;
+	local tMax = tUnitInfo["healthmax"] or 0;
+	if (tMax > 0 and tUnitInfo["connected"] and not tUnitInfo["dead"] and VUHDO_hotCVarOn("healPredictionAbsorb", true)) then
+		tAbsorb = UnitGetTotalAbsorbs(aUnit) or 0;
+	end
+
+	local tFrom, tTo = 0, 0;
+	if (tAbsorb > 0) then
+		-- percent along the bar: health, then incoming heals, then the shield
+		local tHealth = 100 * (tUnitInfo["health"] or 0) / tMax;
+		local tInc = 100 * (VUHDO_getIncHealOnUnit(tUnitInfo["name"]) or 0) / tMax;
+		local tLen = math.min(100 * tAbsorb / tMax, 100);
+		tFrom = math.min(tHealth + tInc, 100);
+		tTo = tFrom + tLen;
+		if (tTo > 100) then
+			if (VUHDO_hotCVarOn("healPredictionAbsorbFullHealth", false)) then
+				tFrom, tTo = 100 - tLen, 100;
+			else
+				tTo = 100;
+			end
+		end
+	end
+
+	local tBar;
+	for _, tButton in pairs(tButtons) do
+		tBar = VUHDO_hotGetAbsorbBar(tButton);
+		if (tTo > tFrom) then
+			tBar:SetValueRange(tFrom, tTo);
+			tBar["texture"]:SetVertexColor(VUHDO_hotCVarColor("healPredictionAbsorbColor"));
+			tBar:Show();
+		else
+			tBar:Hide();
+		end
+	end
+end
+
+function VUHDO_hotUpdateAbsorb(aUnit)
+	if (UnitGetTotalAbsorbs == nil) then
+		return;
+	end
+	_VUHDO_hotUpdateAbsorb(aUnit);
+	if (UnitIsUnit(aUnit, "target")) then
+		_VUHDO_hotUpdateAbsorb("target");
+	end
+	if (UnitIsUnit(aUnit, "focus")) then
+		_VUHDO_hotUpdateAbsorb("focus");
+	end
+end
+
+if (UnitGetTotalAbsorbs ~= nil) then
+	local tAbsorbFrame = CreateFrame("Frame");
+	pcall(tAbsorbFrame.RegisterEvent, tAbsorbFrame, "UNIT_ABSORB_AMOUNT_CHANGED");
+	tAbsorbFrame:SetScript("OnEvent", function(_, _, aUnit)
+		if (VUHDO_RAID ~= nil and aUnit ~= nil and VUHDO_RAID[aUnit] ~= nil) then
+			VUHDO_hotUpdateAbsorb(aUnit);
+		end
+	end);
+end
+
+
+
 --
 local function VUHDO_updateIncHeal(aUnit)
+	VUHDO_hotUpdateAbsorb(aUnit) -- HoT: the shield starts where health plus incoming heals end
 	_VUHDO_updateIncHeal(aUnit)
 
 	if (UnitIsUnit(aUnit, "target")) then

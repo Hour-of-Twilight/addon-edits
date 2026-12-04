@@ -210,13 +210,19 @@ local function VUHDO_hotBuildClassBuffs()
 				for _, tVariants in ipairs(tCategBuffs) do
 					tNewVariants = { };
 					for _, tVariant in ipairs(tVariants) do
-						if (VUHDO_BUFF_TARGET_CLASS == tVariant[2]) then
+						-- HoT: skip spells this client doesn't have: their name (GetSpellInfo) is nil, and a nil
+						-- name breaks VuhDo's buff tables ("VuhDoBuffWatch.lua:533: table index is nil")
+						if (tVariant[1] == nil) then
+							-- left out
+						elseif (VUHDO_BUFF_TARGET_CLASS == tVariant[2]) then
 							tinsert(tNewVariants, { tVariant[1], VUHDO_BUFF_TARGET_RAID, tVariant[3] });
 						else
 							tinsert(tNewVariants, tVariant);
 						end
 					end
-					tinsert(tNewCateg, tNewVariants);
+					if (#tNewVariants > 0) then
+						tinsert(tNewCateg, tNewVariants);
+					end
 				end
 				tNumber = tNumber + 1;
 				tResult[format("%02d", tNumber) .. strsub(tCategSpec, 3)] = tNewCateg;
@@ -328,4 +334,34 @@ function VUHDO_hotNoHealForms()
 	end
 
 	return tForms;
+end
+
+
+
+-- HoT: an archetype's icon is the icon of its root talent ("Path of the ..."), the first talent node.
+-- Returns nil for tokens that are not HoT archetypes (stock classes of NPCs keep the class-icon sheet).
+local VUHDO_HOT_ARCHETYPE_ICONS = {
+	TIMEWALKER    = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+	SUB_WARDEN    = "Interface\\Icons\\inv_pet_wardenowl",
+	SUB_HISTORIAN = "Interface\\Icons\\inv_helm_robe_raidpriest_k_01",
+	SUB_WEAVER    = "Interface\\Icons\\inv_helm_cloth_challengemage_d_01",
+	SUB_WATCHER   = "Interface\\Icons\\inv_leather_raidrogue_q_01helm",
+	SUB_RANGER    = "Interface\\Icons\\inv_helmet_166",
+	SUB_SAVAGE    = "Interface\\Icons\\inv_helm_plate_pvpwarrior_d_01",
+};
+function VUHDO_hotArchetypeIcon(aClassToken)
+	if (aClassToken == nil or VUHDO_HOT_ARCHETYPE_ICONS[aClassToken] == nil) then
+		return nil;
+	end
+	if (type(GetTimewalkerSubclassIcon) == "function") then
+		for _, tEntry in ipairs(VUHDO_HOT_CLASS_ORDER) do
+			if (tEntry[1] == aClassToken) then
+				local tIcon = GetTimewalkerSubclassIcon(tEntry[3]);
+				if (tIcon ~= nil) then
+					return tIcon;
+				end
+			end
+		end
+	end
+	return VUHDO_HOT_ARCHETYPE_ICONS[aClassToken];
 end

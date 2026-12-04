@@ -1677,8 +1677,9 @@ VUHDO_DEFAULT_USER_CLASS_COLORS = {
 														["TR"] = 1,    ["TG"] = 1,    ["TB"] = 0.51, ["TO"] = 1, ["useText"] = true },
 	[VUHDO_ID_HOT_RANGER] =     { ["R"]  = 0.67, ["G"]  = 0.83, ["B"]  = 0.45, ["O"] = 1, ["useBackground"] = true, ["useOpacity"] = true,
 														["TR"] = 0.77, ["TG"] = 0.93, ["TB"] = 0.55, ["TO"] = 1, ["useText"] = true },
-	[VUHDO_ID_HOT_SAVAGE] =     { ["R"]  = 0,    ["G"]  = 0.44, ["B"]  = 0.87, ["O"] = 1, ["useBackground"] = true, ["useOpacity"] = true,
-														["TR"] = 0.1,  ["TG"] = 0.54, ["TB"] = 0.97, ["TO"] = 1, ["useText"] = true },
+	-- HoT: Savage is HoT's red (C41E3A); the first conversion had the stock Shaman blue here by mistake
+	[VUHDO_ID_HOT_SAVAGE] =     { ["R"]  = 0.77, ["G"]  = 0.12, ["B"]  = 0.23, ["O"] = 1, ["useBackground"] = true, ["useOpacity"] = true,
+														["TR"] = 0.87, ["TG"] = 0.22, ["TB"] = 0.33, ["TO"] = 1, ["useText"] = true },
 
 	[VUHDO_ID_PETS] =         { ["R"]  = 0.4,  ["G"]  = 0.6,  ["B"]  = 0.4,    ["O"] = 1, ["useBackground"] = true, ["useOpacity"] = true,
 															["TR"] = 0.5,    ["TG"] = 0.9,    ["TB"] = 0.5,    ["TO"] = 1, ["useText"] = true  },
@@ -1694,6 +1695,13 @@ function VUHDO_initClassColors()
 		VUHDO_USER_CLASS_COLORS = VUHDO_deepCopyTable(VUHDO_DEFAULT_USER_CLASS_COLORS);
 	end
 	VUHDO_USER_CLASS_COLORS = VUHDO_ensureSanity("VUHDO_USER_CLASS_COLORS", VUHDO_USER_CLASS_COLORS, VUHDO_DEFAULT_USER_CLASS_COLORS);
+
+	-- HoT: saved settings from the first conversion have Savage in the old Shaman blue. Replace it with
+	-- HoT's red, but only while it is still exactly that blue (a colour the player picked is kept).
+	local tSavage = VUHDO_USER_CLASS_COLORS[VUHDO_ID_HOT_SAVAGE];
+	if (tSavage ~= nil and tSavage["R"] == 0 and tSavage["G"] == 0.44 and tSavage["B"] == 0.87) then
+		VUHDO_USER_CLASS_COLORS[VUHDO_ID_HOT_SAVAGE] = VUHDO_deepCopyTable(VUHDO_DEFAULT_USER_CLASS_COLORS[VUHDO_ID_HOT_SAVAGE]);
+	end
 end
 
 

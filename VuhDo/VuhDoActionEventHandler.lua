@@ -150,8 +150,15 @@ local function VUHDO_showPlayerIcons(aButton)
 	if (tClass ~= nil) then
 		tIcon = VUHDO_getBarIcon(aButton, 4);
 
-		tIcon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles");
-		tIcon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[tClass]));
+		-- HoT: archetype tokens use their root talent's icon; the class-icon sheet only has the WotLK classes
+		local tHotIcon = VUHDO_hotArchetypeIcon(tClass);
+		if (tHotIcon ~= nil) then
+			tIcon:SetTexture(tHotIcon);
+			tIcon:SetTexCoord(0, 1, 0, 1);
+		elseif (CLASS_ICON_TCOORDS[tClass] ~= nil) then
+			tIcon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles");
+			tIcon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[tClass]));
+		end
 		VUHDO_placePlayerIcon(aButton, tIcon, 3);
 	end
 
