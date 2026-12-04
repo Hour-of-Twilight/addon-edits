@@ -309,7 +309,7 @@ function Hooks.ContainerFrameItemButton_OnModifiedClick(self, button, ...)
     if itm[TBag.I_ITEMLINK] then
       if IsModifiedClick("CHATLINK") then
         local hl = TBag:MakeHyperlink(itm[TBag.I_ITEMLINK], itm[TBag.I_NAME],
-	                              itm[TBag.I_RARITY],TBag:GetPlayerInfo(mainFrame.playerid,TBag.G_BASIC)[TBag.S_LEVEL] or UnitLevel("player"))
+	                              itm[TBag.I_RARITY],TBag:GetPlayerInfo(mainFrame.playerid,TBag.G_BASIC)[TBag.S_LEVEL] or (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]])
         ChatEdit_InsertLink(hl)
 	return
       elseif IsModifiedClick("DRESSUP") then

@@ -168,7 +168,7 @@ function Tokens.Button_OnEnter(self)
   elseif self.count_val > 0 then
       local mainFrame = self:GetParent():GetParent()
       local level = TBag:GetPlayerInfo(mainFrame.playerid,TBag.G_BASIC)[TBag.S_LEVEL] or
-                    UnitLevel("player")
+                    (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
       local itemstring = self.itemstring..":"..level
       GameTooltip:SetHyperlink(itemstring)
   end

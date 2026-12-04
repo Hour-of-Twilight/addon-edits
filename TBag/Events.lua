@@ -23,10 +23,12 @@ function TBag:VARIABLES_LOADED()
   self:RegisterEvent("SKILL_LINES_CHANGED")
   self:RegisterEvent("QUEST_ACCEPTED")
   self:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
+  -- HoT: slot max item levels arrive after login and change on equip; redraw the upgrade arrows
+  pcall(self.RegisterEvent, self, "HOT_ITEM_LEVEL_UPDATE")
 
   -- Scan equipment on login.
   TBag:ScanEquipped()
-  TBagInfo[TBag.PLAYERID][TBag.G_BASIC][TBag.S_LEVEL] = UnitLevel("player")
+  TBagInfo[TBag.PLAYERID][TBag.G_BASIC][TBag.S_LEVEL] = (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
   TBagInfo[TBag.PLAYERID][TBag.G_BASIC][TBag.S_FACTION] = UnitFactionGroup("player")
 end
 
@@ -83,7 +85,7 @@ end
 
 function TBag:PLAYER_LEAVING_WORLD()
   TBagInfo[TBag.PLAYERID][TBag.G_BASIC][TBag.S_HEARTH] = GetBindLocation()
-  TBagInfo[TBag.PLAYERID][TBag.G_BASIC][TBag.S_LEVEL] = UnitLevel("player")
+  TBagInfo[TBag.PLAYERID][TBag.G_BASIC][TBag.S_LEVEL] = (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
 end
 
 function TBag:BANKFRAME_OPENED()
@@ -120,7 +122,14 @@ end
  
 
 
+-- HoT: redraw open bag/bank windows so upgrade arrows follow the new slot maxes
+function TBag:HOT_ITEM_LEVEL_UPDATE()
+  if TInvFrame and TInvFrame:IsVisible() then TInvFrame:UpdateWindow() end
+  if TBnkFrame and TBnkFrame:IsVisible() then TBnkFrame:UpdateWindow() end
+end
+
 local events = {
+  ["HOT_ITEM_LEVEL_UPDATE"] = TBag.HOT_ITEM_LEVEL_UPDATE,
   ["VARIABLES_LOADED"] = TBag.VARIABLES_LOADED,
   ["BAG_UPDATE"] = TBag.BAG_UPDATE,
   ["BAG_UPDATE_COOLDOWN"] = TBag.BAG_UPDATE_COOLDOWN,

@@ -216,11 +216,7 @@ end
 function Bank:UpdatePurchaseGfx()
   local numSlots, full = TBag:GetNumBankSlots(self.playerid);
   local cost = GetBankSlotCost(numSlots);
-  if (not full) then
-    MoneyFrame_Update("TBnk_SlotCostFrame", cost);
-  else
-    MoneyFrame_Update("TBnk_SlotCostFrame", 0);
-  end
+  -- HoT: no money on Hour of Twilight; the slot price frame stays hidden and isn't filled in
 
   if (self.atbank == 1 and not full and self.cfg["show_purchasetoggle"] == 1) then
     TBnk_Button_ShowPurchase:Show()
@@ -1381,15 +1377,7 @@ function Bank.RightClickMenu_populate(self, level)
             info["checked"] = 1;
           end
           UIDropDownMenu_AddButton(info, level);
-          info = {
-            ["text"] = L["Hide Money"];
-            ["func"] = TBnkFrame.Toggle_Money;
-            ["keepShownOnClick"] = 1;
-            };
-          if (TBnkFrame.cfg["show_money"] == 0) then
-            info["checked"] = 1;
-          end
-          UIDropDownMenu_AddButton(info, level);
+          -- HoT: players have no money on Hour of Twilight; no "Hide Money" option
         elseif (UIDROPDOWNMENU_MENU_VALUE["opt"] == "select_character") then
           Bank.UserDropdown_Initialize(self, level);
         end

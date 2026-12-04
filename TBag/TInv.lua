@@ -1307,15 +1307,7 @@ function Inv.RightClickMenu_populate(self, level)
             info["checked"] = 1;
           end
           UIDropDownMenu_AddButton(info, level);
-          info = {
-            ["text"] = L["Hide Money"];
-            ["func"] = TInvFrame.Toggle_Money;
-            ["keepShownOnClick"] = 1;
-            };
-          if (TInvFrame.cfg["show_money"] == 0) then
-            info["checked"] = 1;
-          end
-          UIDropDownMenu_AddButton(info, level);
+          -- HoT: players have no money on Hour of Twilight; no "Hide Money" option
 	elseif (UIDROPDOWNMENU_MENU_VALUE["opt"] == "select_character") then
 	  TInvFrame.UserDropdown_Initialize(self, level);
         end

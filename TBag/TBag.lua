@@ -636,7 +636,7 @@ function TBag:AddSearchResult(itm, playername, place, playerid)
   local itemstring = string.gsub(itm[self.I_ITEMLINK],
     "(item:%d+:%d+:%d+:%d+:%d+:%d+:%-?%d+):%-?%d+","%1:0",1);
   local count = itm[self.I_COUNT];
-  local level = UnitLevel("player")
+  local level = (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
   if itm[self.I_ACCTBOUND] then
     level = TBag:GetPlayerInfo(playerid,TBag.G_BASIC)[TBag.S_LEVEL]
   end
@@ -1242,6 +1242,7 @@ function TBag:InitDefVals(cfg, bagarr, row1offset, reset)
   self:SetDef(cfg, "show_total", 1, reset, self.NumFunc, 0, 1);
   self:SetDef(cfg, "show_bagbuttons", 1, reset, self.NumFunc, 0, 1);
   self:SetDef(cfg, "show_money", 1, reset, self.NumFunc, 0, 1);
+  cfg["show_money"] = 0; -- HoT: players have no money on Hour of Twilight; never show the money frame
   self:SetDef(cfg, "show_tokens", 1, reset, self.NumFunc, 0, 1);
 
   -- Do the layout
@@ -1713,7 +1714,7 @@ function TBag:MakeHyperlink(itemstring,name,quality,level)
       itemstring = itemstring..":"..level
     else
       -- failsave in case level isn't passed through.
-      itemstring = itemstring..":"..UnitLevel("player")
+      itemstring = itemstring..":"..(TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
     end
     itemlink = color.."|H"..itemstring.."|h["..name.."]|h|r";
   elseif (itemstring) then
@@ -2162,7 +2163,7 @@ function TBag:SetInventoryItem(tt, playerid, itemlink, bag, slot)
       -- otherwise, just set a link.  Not as good, but safe
       if itemlink and itemlink ~= "" then
         local level = TBag:GetPlayerInfo(playerid,TBag.G_BASIC)[TBag.S_LEVEL] or
-                    UnitLevel("player")
+                    (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
         itemlink = itemlink..":"..level
       end
       tt:SetHyperlink(itemlink);
@@ -2172,7 +2173,7 @@ function TBag:SetInventoryItem(tt, playerid, itemlink, bag, slot)
     -- Always just set links for other players
     if itemlink and itemlink ~= "" then
       local level = TBag:GetPlayerInfo(playerid,TBag.G_BASIC)[TBag.S_LEVEL] or
-                    UnitLevel("player")
+                    (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
       itemlink = itemlink..":"..level
     end
     tt:SetHyperlink(itemlink);
@@ -2210,7 +2211,7 @@ function TBag:MakeToolTipStr(playerid, itemlink, bag, slot, mailitem, attach)
     tt:SetInboxItem(mailitem, attach);
   elseif (itemlink) then
     local level = TBag:GetPlayerInfo(playerid,TBag.G_BASIC)[TBag.S_LEVEL] or
-                  UnitLevel("player")
+                  (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
     itemlink = itemlink..":"..level
     tt:SetHyperlink(itemlink);
   end
@@ -3020,7 +3021,7 @@ function TBag:LayoutWindow(frame)
  else
     -- TBnkFrame
     if (TBnkFrame_Total:IsVisible() or TBnkFrameBagBank:IsVisible() or
-        TBnkFrame_MoneyFrame:IsVisible() or TBnk_SlotCostFrame:IsVisible() or
+        TBnkFrame_MoneyFrame:IsVisible() or TBnk_PurchaseButton:IsVisible() or -- HoT: slot price frame is always hidden; the purchase button shows with it
         TBnkFrame_TokenFrame:IsVisible()) then
       PAD_BOTTOM = PAD_BOTTOM + self.PAD_BOTTOM_NORM;
     end
@@ -3050,7 +3051,7 @@ function TBag:LayoutWindow(frame)
       slotpurchase_row = slotpurchase_row + 4;
     end
     if (cfg["maxColumns"] <= bags_row or
-       (cfg["maxColumns"] <= slotpurchase_row and TBnk_SlotCostFrame:IsVisible()) or
+       (cfg["maxColumns"] <= slotpurchase_row and TBnk_PurchaseButton:IsVisible()) or -- HoT: see above
        (TBnkFrame_MoneyFrame:IsVisible() and TBnkFrame_TokenFrame:IsVisible())) then
       PAD_BOTTOM = PAD_BOTTOM + self.PAD_BOTTOM_NORM;
     end

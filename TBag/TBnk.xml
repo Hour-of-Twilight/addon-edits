@@ -274,6 +274,9 @@
           <OnLoad>
 	    SmallMoneyFrame_OnLoad(self)
 	    MoneyFrame_SetType(self, "STATIC")
+	    -- HoT: no money on Hour of Twilight (bank slots cost 0); don't show a price
+	    self:Hide()
+	    self.Show = self.Hide
           </OnLoad>
         </Scripts>
       </Frame>

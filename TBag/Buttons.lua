@@ -5,6 +5,46 @@ local _G = getfenv(0)
 local TBag = _G.TBag
 local L = TBag.LOCALE
 
+-- HoT: green upgrade arrow on gear above the slot's max item level (same rule as HoT's bags)
+local function HoT_IsTrackedSlot(slot)
+  if type(CharIlevelItemSlots) ~= "table" then return false end
+  for _, v in pairs(CharIlevelItemSlots) do
+    if v == slot then return true end
+  end
+  return false
+end
+
+local function HoT_UpgradeInfo(link)
+  if not link or link == "" or type(GetMaxItemLevelForSlot) ~= "function"
+     or type(ConvertEquipSlotStringToNumericId) ~= "function" then return false end
+  local _, _, _, itemLevel, _, _, _, _, equipLoc = GetItemInfo(link)
+  if not itemLevel or itemLevel <= 0 or not equipLoc or equipLoc == "" then return false end
+  local slot = ConvertEquipSlotStringToNumericId(equipLoc)
+  if not slot then return false end
+  local max = GetMaxItemLevelForSlot(slot)
+  if max == 0 then max = GetCurrentItemLevelForSlot(slot) end
+  local tracked = HoT_IsTrackedSlot(slot)
+  if itemLevel > max and (tracked or max > 0) then
+    return true, itemLevel - max, tracked
+  end
+  return false
+end
+TBag.HoT_UpgradeInfo = HoT_UpgradeInfo
+
+local function HoT_UpdateUpgradeArrow(button, link)
+  if not button.hotUpgradeArrow then
+    local arrow = button:CreateTexture(nil, "OVERLAY")
+    arrow:SetTexture("Interface\\CraftingFrame\\UpgradeArrow")
+    arrow:SetWidth(13)
+    arrow:SetHeight(15)
+    arrow:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
+    arrow:SetVertexColor(0, 1, 0, 0.9)
+    button.hotUpgradeArrow = arrow
+  end
+  local isUpgrade, _, tracked = HoT_UpgradeInfo(link)
+  if isUpgrade and tracked then button.hotUpgradeArrow:Show() else button.hotUpgradeArrow:Hide() end
+end
+
 -- Generic itembutton implementation
 TBag.ItemButton = {}
 local ItemButton = TBag.ItemButton
@@ -45,6 +85,17 @@ function ItemButton:OnEnter()
                                                     link, bag, slot)
   end
 
+  -- HoT: upgrade section in the tooltip, as in HoT's bags
+  if link and mainFrame.playerid == TBag.PLAYERID then
+    local isUpgrade, diff = HoT_UpgradeInfo(link)
+    if isUpgrade then
+      GameTooltip:AddLine(" ")
+      GameTooltip:AddLine("|TInterface\\CraftingFrame\\UpgradeArrow:16:16:0:0|t |cFF00FF00Upgrade|r")
+      GameTooltip:AddLine("+"..diff.." item levels over max equipped.", 1, 1, 1)
+      GameTooltip:Show()
+    end
+  end
+
   -- Set charges if remote viewing, Blizzard's code does it otherwise.
   if charges and not TBag:IsLive(mainFrame) then
     GameTooltip:AddLine(string.format(L["%d |4Charge:Charges;"], tonumber(charges)),
@@ -52,11 +103,8 @@ function ItemButton:OnEnter()
     GameTooltip:Show()
   end
 
-  if InRepairMode() and (repairCost and repairCost > 0) then
-    GameTooltip:AddLine(TEXT(REPAIR_COST), 1, 1, 1)
-    SetTooltipMoney(GameTooltip, repairCost)
-    GameTooltip:Show()
-  elseif MerchantFrame:IsVisible() then
+  -- HoT: players have no money on Hour of Twilight; no repair cost line in the tooltip
+  if MerchantFrame:IsVisible() then
     ShowContainerSellCursor(bag, slot)
   elseif self.readable then
     ShowInspectCursor()
@@ -242,6 +290,13 @@ function ItemButton.Update(self)
     frame_texture:SetAlpha(0.35)
   end
   SetItemButtonTexture(self, texture)
+
+  -- HoT: upgrade arrow (only for the logged-in character; other characters' slots differ)
+  if playerid == TBag.PLAYERID then
+    HoT_UpdateUpgradeArrow(self, itm[TBag.I_ITEMLINK])
+  else
+    HoT_UpdateUpgradeArrow(self, nil)
+  end
 
   -- Handle quest overlays
   if itm[TBag.I_QUEST_ID] and not itm[TBag.I_QUEST_ACTIVE] then
@@ -445,7 +500,7 @@ function BagButton:OnEnter()
     local itemlink = TBag:GetPlayerBagCfg(mainFrame.playerid, bag, TBag.I_ITEMLINK)
     if (itemlink and itemlink ~= "") then
       local level = TBag:GetPlayerInfo(mainFrame.playerid,TBag.G_BASIC)[TBag.S_LEVEL] or
-                    UnitLevel("player")
+                    (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]]
       itemlink = itemlink..":"..level
       GameTooltip:SetHyperlink(itemlink)
       GameTooltip:Show()
@@ -505,7 +560,7 @@ function BagButton:OnClick(button,down,drag)
   if IsModifiedClick("CHATLINK") then
     local hyperlink = TBag:MakeHyperlink(itm[TBag.I_ITEMLINK], itm[TBag.I_NAME],
                                          itm[TBag.I_RARITY],
-					 TBag:GetPlayerInfo(mainFrame.playerid,TBag.G_BASIC)[TBag.S_LEVEL] or UnitLevel("player"))
+					 TBag:GetPlayerInfo(mainFrame.playerid,TBag.G_BASIC)[TBag.S_LEVEL] or (TrueLevel or UnitLevel)("player") --[[ HoT: UnitLevel is item level on HoT; item links need the character level ]])
     if hyperlink and ChatEdit_InsertLink(hyperlink) then
       self:SetChecked(not self:GetChecked())
       return

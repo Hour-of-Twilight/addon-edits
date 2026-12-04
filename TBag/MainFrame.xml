@@ -24,6 +24,9 @@
           <OnLoad>
             SmallMoneyFrame_OnLoad(self)
             MoneyFrame_SetType(self, "STATIC")
+            -- HoT: players have no money on Hour of Twilight; keep this frame hidden
+            self:Hide()
+            self.Show = self.Hide
           </OnLoad>
         </Scripts>
       </Frame>
