@@ -69,8 +69,7 @@ function NP:Update_HealthColor(frame)
 				r, g, b = db.reactions.neutral.r, db.reactions.neutral.g, db.reactions.neutral.b
 			elseif reactionType and reactionType > 4 then
 				if frame.UnitType == "FRIENDLY_PLAYER" then
-					r, g, b = db.reactions.friendlyPlayer.r, db.reactions.friendlyPlayer.g, db.reactions.friendlyPlayer
-					.b
+					r, g, b = db.reactions.friendlyPlayer.r, db.reactions.friendlyPlayer.g, db.reactions.friendlyPlayer.b
 				else
 					r, g, b = db.reactions.good.r, db.reactions.good.g, db.reactions.good.b
 				end
@@ -118,12 +117,7 @@ function NP:Update_Health(frame)
 	frame.Health:SetValue(health)
 	frame.FlashTexture:Point("TOPRIGHT", frame.Health:GetStatusBarTexture(), "TOPRIGHT") --idk why this fixes this
 
-	local hpFont = LSM:Fetch("font", self.db.units[frame.UnitType].health);
-	if self.db.units[frame.UnitType].health.enable or (frame.isTarget and self.db.alwaysShowTargetHealth) and self.db.units[frame.UnitType].health.text.enable and hpFont then
-		local currentFont = frame.Health.Text:GetFont()
-		if not currentFont and hpFont then
-			frame.Health.Text:SetFont(hpFont, self.db.units[frame.UnitType].health.text.fontSize, self.db.units[frame.UnitType].health.text.fontOutline)
-		end
+	if self.db.units[frame.UnitType].health.text.enable then
 		frame.Health.Text:SetText(E:GetFormattedText(self.db.units[frame.UnitType].health.text.format, health, maxHealth))
 	end
 end
@@ -151,7 +145,7 @@ end
 function NP:Configure_HealthBarScale(frame, scale, noPlayAnimation)
 	if noPlayAnimation then
 		frame.Health:SetWidth(self.db.units[frame.UnitType].health.width * scale)
-		frame.Health:SetHeight((self.db.units[frame.UnitType].health.height * scale))
+		frame.Health:SetHeight(self.db.units[frame.UnitType].health.height * scale)
 	else
 		if frame.Health.scale:IsPlaying() then
 			frame.Health.scale:Stop()
@@ -178,9 +172,7 @@ function NP:Configure_HealthBar(frame, configuring)
 
 		if db.text.enable then
 			healthBar.Text:ClearAllPoints()
-			healthBar.Text:Point(E.InversePoints[db.text.position],
-				db.text.parent == "Nameplate" and frame or frame[db.text.parent], db.text.position, db.text.xOffset,
-				db.text.yOffset)
+			healthBar.Text:Point(E.InversePoints[db.text.position], db.text.parent == "Nameplate" and frame or frame[db.text.parent], db.text.position, db.text.xOffset, db.text.yOffset)
 			healthBar.Text:FontTemplate(LSM:Fetch("font", db.text.font), db.text.fontSize, db.text.fontOutline)
 			healthBar.Text:Show()
 		else

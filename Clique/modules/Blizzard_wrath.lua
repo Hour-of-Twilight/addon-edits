@@ -21,25 +21,45 @@ function addon:IntegrateBlizzardFrames()
     self:Wrath_BlizzPartyFrames()
     self:Wrath_BlizzBossFrames()
 
+    -- HoT: arena frames are load on demand, wait for them like the compact raid frames
+    local pending = {}
     if IsAddOnLoaded("CompactRaidFrame") then
         self:Wrath_BlizzCompactUnitFrames()
     else
-    	waitForAddon = CreateFrame("Frame")
-        waitForAddon["CompactRaidFrame"] = "Wrath_BlizzCompactUnitFrames"
+        pending["CompactRaidFrame"] = "Wrath_BlizzCompactUnitFrames"
     end
 
-    if waitForAddon then
+    if IsAddOnLoaded("Blizzard_ArenaUI") then
+        self:Wrath_BlizzArenaFrames()
+    else
+        pending["Blizzard_ArenaUI"] = "Wrath_BlizzArenaFrames"
+    end
+
+    if next(pending) then
+        waitForAddon = CreateFrame("Frame")
         waitForAddon:RegisterEvent("ADDON_LOADED")
-        waitForAddon:SetScript("OnEvent", function(frame, event, ...)
-            if waitForAddon[...] then
-                self[waitForAddon[...]](self)
+        waitForAddon:SetScript("OnEvent", function(frame, event, name)
+            local method = pending[name]
+            if method then
+                pending[name] = nil
+                self[method](self)
+                if not next(pending) then
+                    frame:UnregisterEvent("ADDON_LOADED")
+                    frame:SetScript("OnEvent", nil)
+                end
             end
         end)
+    end
+end
 
-        if not next(waitForAddon) then
-            waitForAddon:UnregisterEvent("ADDON_LOADED")
-            waitForAddon:SetScript("OnEvent", nil)
-        end
+function addon:Wrath_BlizzArenaFrames()
+    if not addon.settings.blizzframes.arena then
+        return
+    end
+
+    for i = 1, 5 do
+        addon:RegisterBlizzardFrame("ArenaEnemyFrame" .. i)
+        addon:RegisterBlizzardFrame("ArenaEnemyFrame" .. i .. "PetFrame")
     end
 end
 

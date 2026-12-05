@@ -89,6 +89,9 @@ function XPerl_Raid_OnLoad(self)
 	for i,event in pairs(events) do
 		self:RegisterEvent(event)
 	end
+	if (XPerl_IsHoT) then
+		self:RegisterEvent("UNIT_LEVEL")	-- HoT: the archetype arrives with UNIT_LEVEL
+	end
 
 	for i = 1,WoWclassCount do			-- Fix for WoW 2.1 UNIT_NAME_UPDATE issue
 		_G["XPerl_Raid_Grp"..i]:UnregisterEvent("UNIT_NAME_UPDATE")
@@ -1281,6 +1284,7 @@ function XPerl_Raid_Events:UNIT_NAME_UPDATE()
 	XPerl_Raid_UpdateName(self)
 	XPerl_Raid_UpdateHealth(self)			-- Added 16th May 2007 - Seems they now fire name update to indicate some change in state.
 end
+XPerl_Raid_Events.UNIT_LEVEL = XPerl_Raid_Events.UNIT_NAME_UPDATE	-- HoT: archetype colors
 
 -- UNIT_AURA
 function XPerl_Raid_Events:UNIT_AURA()

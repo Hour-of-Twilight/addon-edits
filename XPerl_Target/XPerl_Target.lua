@@ -408,7 +408,7 @@ end
 
 -- XPerl_Target_UpdateLevel
 local function XPerl_Target_UpdateLevel(self)
-	local targetlevel = UnitLevel(self.partyid)
+	local targetlevel = XPerl_UnitLevel(self.partyid)	-- HoT: the level HoT shows
 	self.levelFrame.text:SetText(targetlevel)
 	-- Set Level
 	if (self.conf.level) then

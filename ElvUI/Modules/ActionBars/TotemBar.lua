@@ -12,7 +12,7 @@ local RegisterStateDriver = RegisterStateDriver
 
 
 local bar = CreateFrame("Frame", "ElvUI_BarTotem", E.UIParent, "SecureHandlerStateTemplate")
-bar:SetFrameStrata("MEDIUM")
+bar:SetFrameStrata("LOW")
 
 local SLOT_BORDER_COLORS = {
 	["summon"]			= {r = 0, g = 0, b = 0},

@@ -147,7 +147,7 @@ function addon:Initialize()
     -- the frame blacklist editor. This is done via the 'export_register' and
     -- 'export_unregister' attributes.
     self.header:HookScript("OnAttributeChanged", function(frame, name, value)
-        if name == "export_register" and type(value) ~= nil then
+        if name == "export_register" and value ~= nil then
             -- Convert the userdata object to the global object so we have access
             -- to all of the correct methods, such as 'RegisterForClicks''
             local name = value.GetName and value:GetName()
@@ -156,7 +156,7 @@ function addon:Initialize()
                 self.hccframes[name] = button
                 self:UpdateRegisteredClicks(button)
             end
-        elseif name == "export_unregister" and type(value) ~= nil then
+        elseif name == "export_unregister" and value ~= nil then
             local name = value.GetName and value:GetName()
             if name then
                 self.hccframes[name] = nil
@@ -732,8 +732,40 @@ function addon:ApplyAttributes()
     self.globutton:Execute(self.globutton.setbinds)
 end
 
+-- HoT: binding sets and profile swaps follow the first and second talent loadouts
+local HOT_LOADOUTS = type(GetActiveTalentLoadout) == "function"
+
+if HOT_LOADOUTS then
+    local L = addon.L
+    L["Primary talent spec (ONLY)"] = "First talent loadout (ONLY)"
+    L["Secondary talent spec (ONLY)"] = "Second talent loadout (ONLY)"
+    L["A binding that belongs to the 'pritalent' binding-set is only active when the player is currently using their primary talent spec, regardless of the other binding-sets that this binding belongs to."] = "A binding that belongs to the 'pritalent' binding-set is only active while the first talent loadout in your loadout list is active, regardless of the other binding-sets that this binding belongs to."
+    L["A binding that belongs to the 'sectalent' binding-set is only active when the player is currently using their secondary talent spec, regardless of the other binding-sets that this binding belongs to."] = "A binding that belongs to the 'sectalent' binding-set is only active while the second talent loadout in your loadout list is active, regardless of the other binding-sets that this binding belongs to."
+    L["Swap profiles based on talent spec"] = "Swap profiles based on talent loadout"
+    L["Primary talent spec profile:"] = "First talent loadout profile:"
+    L["Secondary talent spec profile:"] = "Second talent loadout profile:"
+end
+
+local function GetTalentGroup()
+    if not HOT_LOADOUTS then
+        return GetActiveTalentGroup()
+    end
+    local active = GetActiveTalentLoadout()
+    local loadouts = type(GetCachedTalentLoadouts) == "function" and GetCachedTalentLoadouts() or {}
+    for idx, loadout in ipairs(loadouts) do
+        if loadout.id == active then
+            return idx
+        end
+    end
+    return 1
+end
+
 function addon:TalentGroupChanged()
-    self.talentGroup = GetActiveTalentGroup()
+    local talentGroup = GetTalentGroup()
+    if HOT_LOADOUTS and self.talentGroup == talentGroup then
+        return
+    end
+    self.talentGroup = talentGroup
 
     if self.settings.specswap then
         local currentProfile = self.db:GetCurrentProfile()
@@ -784,6 +816,9 @@ function addon:PlayerEnteringWorld()
 
     -- Support mutliple talent specs on release
     self:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED", "TalentGroupChanged")
+    if HOT_LOADOUTS then
+        self:RegisterEvent("HOT_TALENT_LOADOUTS", "TalentGroupChanged")
+    end
     addon:TalentGroupChanged()
 
     self:FireMessage("BLACKLIST_CHANGED")
@@ -845,7 +880,7 @@ function addon:LeavingCombat()
     for idx, button in ipairs(self.unregqueue) do
         self:UnregisterFrame(button)
     end
-    if next(self.regqueue) then table.wipe(self.regqueue) end
+    if next(self.unregqueue) then table.wipe(self.unregqueue) end
 
     -- Process any frames in the clickregister queue
     for idx, button in ipairs(self.regclickqueue) do

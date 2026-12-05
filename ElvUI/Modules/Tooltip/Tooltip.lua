@@ -512,36 +512,27 @@ function TT:GameTooltip_OnTooltipSetItem(tt)
 
 	local num = GetItemCount(link)
 	local numall = GetItemCount(link, true)
-	local itemID, itemLvl, count, bankCount
+	local left, right, bankCount
 
-	if self.db.itemDetails == "ID_ONLY" then
-		itemID = format("|cFFCA3C3C%s|r %d", ID, tonumber(match(link, ":(%d+)")))
-	elseif self.db.itemDetails == "ILVL_ONLY" then
-		itemLvl = format("|cFFCA3C3C%s|r %d", "iLvl", select(4, GetItemInfo(link)) or 0)
-	elseif self.db.itemDetails == "BOTH" then
-		itemID = format("|cFFCA3C3C%s|r %d", ID, tonumber(match(link, ":(%d+)")))
-		itemLvl = format("|cFFCA3C3C%s|r %d", "iLvl", select(4, GetItemInfo(link)) or 0)
+	if self.db.spellID then
+		left = format("|cFFCA3C3C%s|r %d", ID, tonumber(match(link, ":(%d+)")))
 	end
 
 	if self.db.itemCount == "BAGS_ONLY" then
-		count = format("|cFFCA3C3C%s|r %d", L["Count"], num)
+		right = format("|cFFCA3C3C%s|r %d", L["Count"], num)
 	elseif self.db.itemCount == "BANK_ONLY" then
 		bankCount = format("|cFFCA3C3C%s|r %d", L["Bank"], (numall - num))
 	elseif self.db.itemCount == "BOTH" then
-		count = format("|cFFCA3C3C%s|r %d", L["Count"], num)
+		right = format("|cFFCA3C3C%s|r %d", L["Count"], num)
 		bankCount = format("|cFFCA3C3C%s|r %d", L["Bank"], (numall - num))
 	end
 
-	if itemID or itemLvl then
+	if left or right then
 		tt:AddLine(" ")
-		tt:AddDoubleLine(itemID or " ", itemLvl or " ")
+		tt:AddDoubleLine(left or " ", right or " ")
 	end
-
-	if count or bankCount then
-		if not itemID and not itemLvl then
-			tt:AddLine(" ")
-		end
-		tt:AddDoubleLine(count or " ", bankCount or " ")
+	if bankCount then
+		tt:AddDoubleLine(" ", bankCount)
 	end
 
 	tt.itemCleared = true
@@ -694,7 +685,7 @@ function TT:Initialize()
 
 	if not E.private.tooltip.enable then return end
 
-	SetCVar("showItemLevel", 0)
+	SetCVar("showItemLevel", 1)
 
 	GameTooltip.StatusBar = GameTooltipStatusBar
 	GameTooltip.StatusBar:Height(self.db.healthBar.height)

@@ -49,6 +49,7 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **XPerl_RaidAdmin** / **XPerl_RaidHelper** / **XPerl_RaidMonitor** — Raid tools (roster check, tank targets, raid health monitor)
 - **XPerl_ArcaneBar** / **XPerl_CustomHighlight** — Cast bars and custom highlighting
 - **XPerl_Options** / **XPerl_Tutorial** — Options panel (`/xperl`) and tutorial
+
 ### WeakAuras Suite
 
 - **WeakAuras** — Custom on-screen alerts for buffs, cooldowns, procs and more
@@ -59,6 +60,7 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 ### Other
 
 - **Bejeweled** — Bejeweled minigame
+- **Clique** — Click-casting on unit frames, bound from the spellbook
 - **CompactRaidFrame** — Compact raid unit frames
 - **Grid** — Compact party/raid frame grid (ships its own Ace2 libraries)
 - **Healium** — Party/raid frames with click-to-heal spell buttons

@@ -85,6 +85,7 @@ function mod:DressUpFrame()
 	end)
 
 	local _, classFileName = UnitClass("player")
+	if classFileName == "TIMEWALKER" then classFileName = "DRUID" end -- HoT: no Timewalker dressing room art
 	DressUpFrame.ModelBackground = DressUpFrame:CreateTexture()
 	DressUpFrame.ModelBackground:SetAllPoints(DressUpModel)
 	DressUpFrame.ModelBackground:SetTexture("Interface\\AddOns\\ElvUI_Enhanced\\Media\\Textures\\backgrounds\\DressingRoom"..classFileName)

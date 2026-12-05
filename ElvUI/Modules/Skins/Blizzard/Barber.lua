@@ -21,8 +21,8 @@ S:AddCallbackForAddon("Blizzard_BarbershopUI", "Skin_Blizzard_BarbershopUI", fun
 	end
 
 	if BarberShopFrameMoneyFrame then
-		BarberShopFrameMoneyFrame:StripTextures()
-		BarberShopFrameMoneyFrame:CreateBackdrop()
+	BarberShopFrameMoneyFrame:StripTextures()
+	BarberShopFrameMoneyFrame:CreateBackdrop()
 	end
 
 	S:HandleButton(BarberShopFrameOkayButton)

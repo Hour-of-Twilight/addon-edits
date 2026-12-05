@@ -14,17 +14,15 @@ local RAID_CLASS_COLORS = RAID_CLASS_COLORS
 local UNKNOWN = UNKNOWN
 
 local function abbrev(name)
-	if string.len(name) > 14 then
-		local letters, lastWord = "", match(name, ".+%s(.+)$")
-		if lastWord then
-			for word in gmatch(name, ".-%s") do
-				local firstLetter = utf8sub(gsub(word, "^[%s%p]*", ""), 1, 1)
-				if firstLetter ~= utf8lower(firstLetter) then
-					letters = format("%s%s. ", letters, firstLetter)
-				end
-				name = format("%s", lastWord)
+	local letters, lastWord = "", match(name, ".+%s(.+)$")
+	if lastWord then
+		for word in gmatch(name, ".-%s") do
+			local firstLetter = utf8sub(gsub(word, "^[%s%p]*", ""), 1, 1)
+			if firstLetter ~= utf8lower(firstLetter) then
+				letters = format("%s%s. ", letters, firstLetter)
 			end
 		end
+		name = format("%s%s", letters, lastWord)
 	end
 	return name
 end
@@ -42,7 +40,7 @@ function NP:Update_Name(frame, triggered)
 		name:ClearAllPoints()
 		if self.db.units[frame.UnitType].health.enable or (self.db.alwaysShowTargetHealth and frame.isTarget) then
 			name:SetJustifyH("LEFT")
-			name:SetPoint(E.InversePoints[self.db.units[frame.UnitType].name.position], self.db.units[frame.UnitType].name.parent == "Nameplate" and frame or frame[self.db.units[frame.UnitType].name.parent], self.db.units[frame.UnitType].name.position, self.db.units[frame.UnitType].name.xOffset, self.db.units[frame.UnitType].name.yOffset-1)
+			name:SetPoint(E.InversePoints[self.db.units[frame.UnitType].name.position], self.db.units[frame.UnitType].name.parent == "Nameplate" and frame or frame[self.db.units[frame.UnitType].name.parent], self.db.units[frame.UnitType].name.position, self.db.units[frame.UnitType].name.xOffset, self.db.units[frame.UnitType].name.yOffset)
 			name:SetParent(frame.Health)
 		else
 			name:SetJustifyH("CENTER")

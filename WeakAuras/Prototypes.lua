@@ -553,8 +553,8 @@ Private.anim_presets = {
 function WeakAuras.CheckTalentByIndex(index)
   local tab = ceil(index / MAX_NUM_TALENTS)
   local num_talent = (index - 1) % MAX_NUM_TALENTS + 1
-  -- HoT: stock talents do not describe a HoT build; GetTalentInfo may return nothing
-  if Private.IS_HOT then return false end
+  -- HoT: stock talents do not describe a HoT build, so a hidden talent load option is ignored
+  if Private.IS_HOT then return true end
   local _, _, _, _, rank  = GetTalentInfo(tab, num_talent)
   return rank and rank > 0;
 end
@@ -1376,7 +1376,7 @@ Private.event_prototypes = {
         required = false,
         type = "number",
         store = true,
-        init = [[UnitLevel("player")]],
+        init = [[(TrueLevel or UnitLevel)("player")]], -- HoT: UnitLevel is item level
         conditionType = "number",
       },
       {
@@ -4441,7 +4441,7 @@ Private.event_prototypes = {
       if(class == trigger.class or Private.IS_HOT) then
         local form = GetShapeshiftForm();
         if form > 0 then
-          local _, name = GetShapeshiftFormInfo(form);
+          name = select(2, GetShapeshiftFormInfo(form)); -- HoT: no local, it hid the outer name
         else
           name = "Humanoid";
         end
@@ -6222,7 +6222,9 @@ Private.event_prototypes["BigWigs Timer"] = nil
 Private.category_event_prototype = {}
 for name, prototype in pairs(Private.event_prototypes) do
   Private.category_event_prototype[prototype.type] = Private.category_event_prototype[prototype.type] or {}
-  Private.category_event_prototype[prototype.type][name] = prototype.name
+  if not (Private.IS_HOT and name == "Talent Known") then -- HoT: stock talents only, not offered
+    Private.category_event_prototype[prototype.type][name] = prototype.name
+  end
 end
 
 Private.dynamic_texts = {

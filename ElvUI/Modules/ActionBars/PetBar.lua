@@ -89,9 +89,6 @@ function AB:UpdatePet(event, unit)
 			SetDesaturation(icon, 1)
 			button:SetChecked(0)
 		end
-
-		icon:SetTexCoord(0.07, 0.93, 0.2, 0.8)
-
 	end
 end
 
@@ -183,7 +180,7 @@ function AB:PositionAndSizeBarPet()
 
 		button:SetParent(bar)
 		button:ClearAllPoints()
-		button:Size(size, size * 0.72)
+		button:Size(size)
 		autoCast:SetOutside(button, autoCastSize, autoCastSize)
 		shine:Size(size - E.Border*2)
 		button:SetAttribute("showgrid", 1)

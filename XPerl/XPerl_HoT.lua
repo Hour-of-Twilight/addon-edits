@@ -130,15 +130,26 @@ end)
 -- XPerl_LevelColour(unit, level) -> colour table for a unit's level.
 -- HoT: GetQuestDifficultyColor is always yellow on HoT; colour by the unit's level against the
 -- player's item level, the way HoT's own target frame does.
+local FRIENDLY_LEVEL_COLOUR = {r = 1, g = 0.82, b = 0}
 function XPerl_LevelColour(unit, level)
 	if (GetTargetDifficultyColor and GetOurItemLevel) then
-		local dungeonLevel = unit and GetUnitDungeonLevel and GetUnitDungeonLevel(unit)
-		if (dungeonLevel and dungeonLevel > 0) then
-			level = dungeonLevel
+		if (unit and not UnitCanAttack("player", unit)) then	-- HoT: as TargetFrame_CheckLevel
+			return FRIENDLY_LEVEL_COLOUR
 		end
 		return GetTargetDifficultyColor(level, GetOurItemLevel())
 	end
 	return (GetDifficultyColor or GetQuestDifficultyColor)(level)
+end
+
+function XPerl_UnitLevel(unit)	-- HoT: the level TargetFrame_CheckLevel shows
+	local level = UnitLevel(unit)
+	if (level >= 0 and GetUnitDungeonLevel) then
+		local dungeonLevel = GetUnitDungeonLevel(unit)
+		if (dungeonLevel and dungeonLevel > 0) then
+			return dungeonLevel
+		end
+	end
+	return level
 end
 
 -- Class colour lookup that falls back to HoT's RAID_CLASS_COLORS when CUSTOM_CLASS_COLORS lacks the HoT tokens
@@ -154,6 +165,7 @@ end
 -- health), so this draws on the bar itself instead of using HealPrediction_Attach.
 -- XPerl_HoTHealPrediction(bar, unit, deficit): call after every health update of `bar`.
 local predBars = {}
+local predOpts = {version = 0}
 
 local function cvarOn(name, default)
 	local ok, v = pcall(GetCVar, name)
@@ -170,10 +182,29 @@ local function cvarColor(name)
 		(tonumber(v:sub(5, 6), 16) or 255) / 255
 end
 
+local function readOptions()	-- HoT: read once per settings change, not on every health update
+	predOpts.absorb = cvarOn("healPredictionAbsorb", true)
+	predOpts.fullHealth = cvarOn("healPredictionAbsorbFullHealth", false)
+	predOpts.absorbText = cvarOn("healPredictionAbsorbText", false)
+	predOpts.healText = cvarOn("healPredictionHealText", false)
+	predOpts.version = predOpts.version + 1
+end
+readOptions()
+
+local function shortNumber(n)
+	if (n >= 1000000) then
+		return format("%.1fM", n / 1000000)
+	elseif (n >= 10000) then
+		return format("%dK", n / 1000)
+	elseif (n >= 1000) then
+		return format("%.1fK", n / 1000)
+	end
+	return tostring(n)
+end
+
 -- Puts tex along the bar from fraction a to fraction b of its width (0 = where the health fill starts)
-local function place(tex, bar, a, b, reverse)
+local function place(tex, bar, a, b, reverse, len)
 	a, b = math.max(0, math.min(1, a)), math.max(0, math.min(1, b))
-	local len = bar:GetWidth()
 	if (b <= a or len <= 0) then tex:Hide() return end
 	tex:ClearAllPoints()
 	local edge, s = reverse and "RIGHT" or "LEFT", reverse and -1 or 1
@@ -190,6 +221,7 @@ local function colorize(p)
 	p.healAbsorb:SetVertexColor(cvarColor("healPredictionHealAbsorbColor"))
 	p.absorbText:SetTextColor(cvarColor("healPredictionAbsorbTextColor"))
 	p.healText:SetTextColor(cvarColor("healPredictionHealTextColor"))
+	p.version = predOpts.version
 end
 
 local function create(bar)
@@ -211,28 +243,51 @@ end
 local function hideAll(p)
 	p.myHeal:Hide() p.otherHeal:Hide() p.absorb:Hide() p.healAbsorb:Hide()
 	p.absorbText:Hide() p.healText:Hide()
+	p.drawn = nil
 end
 
 function XPerl_HoTHealPrediction(bar, unit, deficit)
 	if (not UnitGetIncomingHeals or not bar) then return end
 	bar.hotPred = bar.hotPred or create(bar)
-	predBars[bar] = {unit, deficit}
+	local entry = predBars[bar]
+	if (not entry) then
+		entry = {}
+		predBars[bar] = entry
+	end
+	entry[1], entry[2] = unit, deficit
 	local p = bar.hotPred
+	if (p.version ~= predOpts.version) then
+		colorize(p)
+		p.drawn = nil
+	end
 	local health, maxHealth = UnitHealth(unit or ""), UnitHealthMax(unit or "")
 	if (not unit or not UnitExists(unit) or (UnitIsPlayer(unit) and not UnitIsConnected(unit)) or maxHealth <= 0
 			or UnitIsDeadOrGhost(unit) or not bar:IsVisible()) then
-		hideAll(p) return
+		if (p.drawn ~= false) then
+			hideAll(p)
+			p.drawn = false
+		end
+		return
 	end
 	health = math.min(health, maxHealth)
 	local allHeal = UnitGetIncomingHeals(unit) or 0
 	local myHeal = UnitGetIncomingHeals(unit, "player") or 0
 	local absorb = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(unit) or 0
 	local healAbsorb = math.min(UnitGetTotalHealAbsorbs and UnitGetTotalHealAbsorbs(unit) or 0, health)
+	local len = bar:GetWidth()
+	local rev = deficit and true or false
+	if (p.drawn and p.health == health and p.maxHealth == maxHealth and p.allHeal == allHeal and p.myHealIn == myHeal
+			and p.absorbIn == absorb and p.healAbsorbIn == healAbsorb and p.len == len and p.rev == rev) then
+		return	-- HoT: nothing changed since the last draw (the player frame calls this every frame)
+	end
+	p.drawn, p.health, p.maxHealth, p.allHeal, p.myHealIn = true, health, maxHealth, allHeal, myHeal
+	p.absorbIn, p.healAbsorbIn, p.len, p.rev = absorb, healAbsorb, len, rev
+
 	local absorbAmount, healAmount = absorb, allHeal
-	if (not cvarOn("healPredictionAbsorb", true)) then absorb = 0 end
+	if (not predOpts.absorb) then absorb = 0 end
 	allHeal = math.min(allHeal, maxHealth - health + healAbsorb)	-- never past full health
 	myHeal = math.min(myHeal, allHeal)
-	local overlap = cvarOn("healPredictionAbsorbFullHealth", false)
+	local overlap = predOpts.fullHealth
 	if (overlap) then
 		absorb = math.min(absorb, maxHealth)
 	else
@@ -240,26 +295,25 @@ function XPerl_HoTHealPrediction(bar, unit, deficit)
 	end
 
 	-- an inverse (deficit) bar's health starts from the right-hand end
-	local rev = deficit and true or false
 	local e, ha = health / maxHealth, healAbsorb / maxHealth
 	local h0 = e - ha
-	place(p.healAbsorb, bar, h0 + allHeal / maxHealth, e, rev)
-	place(p.myHeal, bar, h0, h0 + myHeal / maxHealth, rev)
-	place(p.otherHeal, bar, h0 + myHeal / maxHealth, h0 + allHeal / maxHealth, rev)
+	place(p.healAbsorb, bar, h0 + allHeal / maxHealth, e, rev, len)
+	place(p.myHeal, bar, h0, h0 + myHeal / maxHealth, rev, len)
+	place(p.otherHeal, bar, h0 + myHeal / maxHealth, h0 + allHeal / maxHealth, rev, len)
 	if (overlap and health + absorb >= maxHealth) then
-		place(p.absorb, bar, 1 - absorb / maxHealth, 1, rev)
+		place(p.absorb, bar, 1 - absorb / maxHealth, 1, rev, len)
 	else
 		local a0 = math.max(e, h0 + allHeal / maxHealth)
-		place(p.absorb, bar, a0, a0 + absorb / maxHealth, rev)
+		place(p.absorb, bar, a0, a0 + absorb / maxHealth, rev, len)
 	end
-	if (cvarOn("healPredictionAbsorbText", false) and absorbAmount > 0) then
-		p.absorbText:SetText(absorbAmount)
+	if (predOpts.absorbText and absorbAmount > 0) then
+		p.absorbText:SetText(shortNumber(absorbAmount))	-- HoT: short numbers, as HoT's frames
 		p.absorbText:Show()
 	else
 		p.absorbText:Hide()
 	end
-	if (cvarOn("healPredictionHealText", false) and healAmount > 0 and health < maxHealth) then
-		p.healText:SetText("+"..healAmount)
+	if (predOpts.healText and healAmount > 0 and health < maxHealth) then
+		p.healText:SetText("+"..shortNumber(healAmount))
 		p.healText:Show()
 	else
 		p.healText:Hide()
@@ -274,15 +328,29 @@ function XPerl_HoTHealPredictionHide(bar)
 	end
 end
 
+local function refreshAll()
+	readOptions()
+	for bar, a in pairs(predBars) do
+		XPerl_HoTHealPrediction(bar, a[1], a[2])
+	end
+end
+
+if (HealPrediction_ApplyOptions) then	-- HoT: Settings > HoT UI saves with SetCVar and no CVAR_UPDATE, then calls this
+	hooksecurefunc("HealPrediction_ApplyOptions", refreshAll)
+end
+
 local predEvents = CreateFrame("Frame")
 for _, e in ipairs({"UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED"}) do
 	pcall(predEvents.RegisterEvent, predEvents, e)
 end
 predEvents:RegisterEvent("CVAR_UPDATE")
 predEvents:SetScript("OnEvent", function(self, event, unit)
+	if (event == "CVAR_UPDATE") then
+		refreshAll()
+		return
+	end
 	for bar, a in pairs(predBars) do
-		if (event == "CVAR_UPDATE" or a[1] == unit) then
-			if (event == "CVAR_UPDATE" and bar.hotPred) then colorize(bar.hotPred) end
+		if (a[1] == unit) then
 			XPerl_HoTHealPrediction(bar, a[1], a[2])
 		end
 	end

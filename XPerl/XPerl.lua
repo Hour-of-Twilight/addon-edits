@@ -255,12 +255,17 @@ local function DoRangeCheck(unit, opt)
 			-- 2 = Trade = 11.11 yards
 			-- 3 = Duel = 10 yards
 			-- 4 = Follow = 28 yards
-		elseif (opt.spell) then
-			range = IsSpellInRange(opt.spell, unit)
-		elseif (opt.item) then
-			range = IsItemInRange(opt.item, unit)
 		else
-			range = 1
+			if (opt.spell) then
+				range = IsSpellInRange(opt.spell, unit)
+			elseif (opt.item) then
+				range = IsItemInRange(opt.item, unit)
+			else
+				range = 1
+			end
+			if (range == nil and XPerl_IsHoT) then	-- HoT: no usable range spell or item, fall back to distance
+				range = (UnitInRange(unit) or CheckInteractDistance(unit, 4)) and 1 or 0
+			end
 		end
 	end
 
@@ -1457,9 +1462,6 @@ function XPerl_DebufHighlightInit()
 		-- HoT: classless, so highlight what this character can actually cure (from its spellbook)
 		getShow = function(Curses)
 			local cure = XPerl_HoTCurableTypes()
-			if (not next(cure)) then
-				return Curses.Magic or Curses.Curse or Curses.Poison or Curses.Disease
-			end
 			local show
 			if (not conf.highlightDebuffs.class) then
 				show = Curses.Magic or Curses.Curse or Curses.Poison or Curses.Disease
@@ -3372,7 +3374,7 @@ end
 
 -- XPerl_Unit_UpdateLevel
 function XPerl_Unit_UpdateLevel(self)
-	local level = UnitLevel(self.partyid)
+	local level = XPerl_UnitLevel(self.partyid)	-- HoT: the level HoT shows
 	local color = XPerl_LevelColour(self.partyid, level)	-- HoT: item-level based colour
 	if (self.levelFrame) then
 		self.levelFrame.text:SetTextColor(color.r,color.g,color.b)

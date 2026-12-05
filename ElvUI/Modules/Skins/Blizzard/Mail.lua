@@ -162,9 +162,9 @@ S:AddCallback("Skin_Mail", function()
 	S:HandleEditBox(SendMailNameEditBox)
 	S:HandleEditBox(SendMailSubjectEditBox)
 	if SendMailMoneyGold then
-		S:HandleEditBox(SendMailMoneyGold)
-		S:HandleEditBox(SendMailMoneySilver)
-		S:HandleEditBox(SendMailMoneyCopper)
+	S:HandleEditBox(SendMailMoneyGold)
+	S:HandleEditBox(SendMailMoneySilver)
+	S:HandleEditBox(SendMailMoneyCopper)
 	end
 
 	S:HandleButton(SendMailMailButton)
@@ -195,13 +195,13 @@ S:AddCallback("Skin_Mail", function()
 	SendMailSubjectEditBox:Point("TOPLEFT", SendMailNameEditBox, "BOTTOMLEFT", 0, -5)
 
 	if SendMailCostMoneyFrame then
-		SendMailCostMoneyFrame:Point("TOPRIGHT", -27, -45)
+	SendMailCostMoneyFrame:Point("TOPRIGHT", -27, -45)
 	end
 
 	if SendMailMoneyFrame then
-		SendMailMoneyText:Point("TOPLEFT", 0, 3)
-		SendMailMoney:Point("TOPLEFT", SendMailMoneyText, "BOTTOMLEFT", 2, -3)
-		SendMailMoneyFrame:Point("BOTTOMRIGHT", SendMailFrame, "BOTTOMLEFT", 164, 88)
+	SendMailMoneyText:Point("TOPLEFT", 0, 3)
+	SendMailMoney:Point("TOPLEFT", SendMailMoneyText, "BOTTOMLEFT", 2, -3)
+	SendMailMoneyFrame:Point("BOTTOMRIGHT", SendMailFrame, "BOTTOMLEFT", 164, 88)
 	end
 	SendMailMailButton:Point("RIGHT", SendMailCancelButton, "LEFT", -3, 0)
 

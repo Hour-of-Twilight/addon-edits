@@ -63,14 +63,14 @@ function UF:UpdateRangeCheckSpells()
 	for tbl, spells in pairs(classSpellRange) do
 		AddTable(tbl)
 		if type(spells) == "table" then
-			for spellID in pairs(spells) do
-				local enabled = spells[spellID]
+		for spellID in pairs(spells) do
+			local enabled = spells[spellID]
 				if enabled then
-					AddSpell(tbl, spellID, enabled)
-				end
+				AddSpell(tbl, spellID, enabled)
 			end
 		end
 	end
+end
 end
 
 local function getUnit(unit)
@@ -204,7 +204,7 @@ function UF:UpdateRange(unit)
 			if IS_HOT and not (spells and ((spells.enemySpells and #spells.enemySpells > 0) or (spells.longEnemySpells and #spells.longEnemySpells > 0))) then
 				alpha = self.Fader.MaxAlpha
 			else
-				alpha = ((enemyIsInRange(unit) or enemyIsInLongRange(unit)) and self.Fader.MaxAlpha) or self.Fader.MinAlpha
+			alpha = ((enemyIsInRange(unit) or enemyIsInLongRange(unit)) and self.Fader.MaxAlpha) or self.Fader.MinAlpha
 			end
 		elseif UnitIsUnit(unit, "pet") then
 			alpha = (petIsInRange(unit) and self.Fader.MaxAlpha) or self.Fader.MinAlpha

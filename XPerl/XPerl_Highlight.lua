@@ -1630,6 +1630,18 @@ function xpHigh:HealComm_HealStopped(e, healerGUID, spellID, bitType, interrupte
 	end
 end
 
+function xpHigh:UNIT_HEAL_PREDICTION(unit)	-- HoT
+	local guid = unit and UnitGUID(unit)
+	if (not guid) then
+		return
+	end
+	if ((UnitGetIncomingHeals(unit) or 0) > 0) then
+		self:Add(guid, "HEAL", 10, "player")
+	else
+		self:Remove(guid, "HEAL")
+	end
+end
+
 -- xpHigh:HasMyPomPom(unit)
 function xpHigh:HasMyPomPom(unit)
 	for i = 1,40 do
@@ -1806,7 +1818,9 @@ function xpHigh:OptionChange()
 	if (conf.highlight.enable and conf.highlight.HEAL) then
 		events = true
 
-		if (not hcTried) then
+		if (XPerl_IsHoT and UnitGetIncomingHeals) then
+			pcall(self.RegisterEvent, self, "UNIT_HEAL_PREDICTION")	-- HoT: native incoming heals, no LibHealComm
+		elseif (not hcTried) then
 			hcTried = true
 			if (playerClass == "SHAMAN" or playerClass == "PRIEST" or playerClass == "DRUID" or playerClass == "PALADIN" or XPerl_IsHoT) then	-- HoT: any player may heal
 				HealComm4 = LibStub("LibHealComm-4.0", true)
@@ -1824,6 +1838,9 @@ function xpHigh:OptionChange()
 			end
 		end
 	else
+		if (XPerl_IsHoT and UnitGetIncomingHeals) then
+			pcall(self.UnregisterEvent, self, "UNIT_HEAL_PREDICTION")
+		end
 		if (HealComm4) then
 			HealComm4.UnregisterCallback(self, "HealComm_HealStarted")
 			HealComm4.UnregisterCallback(self, "HealComm_HealStopped")

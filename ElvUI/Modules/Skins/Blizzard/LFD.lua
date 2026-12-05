@@ -31,7 +31,7 @@ S:AddCallback("Skin_LFD", function()
 	end
 
 	if LFDParentFramePortrait then
-		LFDParentFramePortrait:Kill()
+	LFDParentFramePortrait:Kill()
 	end
 
 	S:HandleCheckBox(LFDQueueFrameRoleButtonTank.checkButton)
@@ -62,7 +62,7 @@ S:AddCallback("Skin_LFD", function()
 	S:HandleButton(LFDQueueFrameFindGroupButton)
 
 	if LFDQueueFrameCancelButton then
-		S:HandleButton(LFDQueueFrameCancelButton)
+	S:HandleButton(LFDQueueFrameCancelButton)
 	end
 
 	S:HandleButton(LFDQueueFramePartyBackfillBackfillButton)
@@ -77,8 +77,8 @@ S:AddCallback("Skin_LFD", function()
 	LFDQueueFrameSpecificListScrollFrameScrollBar:Point("BOTTOMLEFT", LFDQueueFrameSpecificListScrollFrame, "BOTTOMRIGHT", 5, 17)
 
 	if LFDQueueFrameCancelButton then
-		LFDQueueFrameFindGroupButton:Point("BOTTOMLEFT", 19, 12)
-		LFDQueueFrameCancelButton:Point("BOTTOMRIGHT", -11, 12)
+	LFDQueueFrameFindGroupButton:Point("BOTTOMLEFT", 19, 12)
+	LFDQueueFrameCancelButton:Point("BOTTOMRIGHT", -11, 12)
 	end
 
 	LFDQueueFrameTypeDropDown:Point("TOPLEFT", 152, -119)

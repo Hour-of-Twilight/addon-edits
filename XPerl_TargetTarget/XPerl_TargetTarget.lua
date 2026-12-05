@@ -187,7 +187,7 @@ function XPerl_TargetTarget_UpdateDisplay(self,force)
 			XPerl_SetUnitNameColor(self.nameFrame.text, partyid)
 
 			if (self.conf.level) then
-				local TargetTargetlevel = UnitLevel(partyid)
+				local TargetTargetlevel = XPerl_UnitLevel(partyid)	-- HoT: the level HoT shows
 				local color = XPerl_LevelColour(partyid, TargetTargetlevel)	-- HoT: item-level based colour
 
 				self.levelFrame.text:Show()

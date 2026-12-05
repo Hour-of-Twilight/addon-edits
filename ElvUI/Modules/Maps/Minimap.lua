@@ -98,8 +98,8 @@ local menuList = {
 			if PVEFrame and LFDMicroButton then
 				LFDMicroButton:Click()
 			else
-				ToggleFrame(LFDParentFrame)
-			end
+			ToggleFrame(LFDParentFrame)
+		end
 		end
 	},
 	{
@@ -501,11 +501,6 @@ function M:Initialize()
 	if E.db.general.minimap.locationText ~= "SHOW" or not E.private.general.minimap.enable then
 		Minimap.location:Hide()
 	end
-
-	mmholder:SetBackdrop({
-		edgeFile = [[Interface/Buttons/WHITE8X8]],
-    	edgeSize = 2});
-	mmholder:SetBackdropBorderColor(0, 0, 0, 1);
 
 	MinimapBorder:Hide()
 	MinimapBorderTop:Hide()

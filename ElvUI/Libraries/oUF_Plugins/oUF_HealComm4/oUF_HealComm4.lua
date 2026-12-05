@@ -84,8 +84,8 @@ local function Update(self)
 		myIncomingHeal = UnitGetIncomingHeals(unit, "player") or 0
 		allIncomingHeal = UnitGetIncomingHeals(unit) or 0
 	else
-		local guid = UnitGUID(unit)
-		local timeFrame = self.HealCommTimeframe and GetTime() + self.HealCommTimeframe or nil
+	local guid = UnitGUID(unit)
+	local timeFrame = self.HealCommTimeframe and GetTime() + self.HealCommTimeframe or nil
 		myIncomingHeal = HealComm:GetHealAmount(guid, HealComm.ALL_HEALS, timeFrame, UnitGUID("player")) or 0
 		allIncomingHeal = HealComm:GetHealAmount(guid, HealComm.ALL_HEALS, timeFrame) or 0
 	end

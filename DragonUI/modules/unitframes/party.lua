@@ -1160,6 +1160,11 @@ local function CreateHoverFrames(frame, frameIndex)
         end)
     end
     
+    -- HoT: the overlays cover the bars, so click-casting addons have to bind them too
+    ClickCastFrames = ClickCastFrames or {}
+    if frame.DragonUI_HealthHover then ClickCastFrames[frame.DragonUI_HealthHover] = true end
+    if frame.DragonUI_ManaHover then ClickCastFrames[frame.DragonUI_ManaHover] = true end
+
     frame.DragonUI_HoverFrames = true
 end
 

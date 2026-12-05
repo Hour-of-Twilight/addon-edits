@@ -278,7 +278,7 @@ WeakAuras.UnitIsPet = function(unit)
   return WeakAuras.petUnitToUnit[unit] ~= nil
 end
 
-local playerLevel = UnitLevel("player");
+local playerLevel = (TrueLevel or UnitLevel)("player"); -- HoT: UnitLevel is item level
 
 -- Custom Action Functions, keyed on id, "init" / "start" / "finish"
 Private.customActionsFunctions = {};

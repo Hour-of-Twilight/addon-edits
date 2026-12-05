@@ -544,7 +544,6 @@ end
 
 function panel.okay()
     local settings = addon.settings
-    local currentProfile = addon.db:GetCurrentProfile()
 
 	local changed = (not not panel.stopcastingfix:GetChecked()) ~= settings.stopcastingfix
 
@@ -556,9 +555,6 @@ function panel.okay()
     settings.pri_profileKey = UIDropDownMenu_GetSelectedValue(panel.prispec)
     settings.sec_profileKey = UIDropDownMenu_GetSelectedValue(panel.secspec)
 
-    if newProfile ~= currentProfile then
-        addon.db:SetProfile(newProfile)
-    end
     addon:UpdateCombatWatch()
 
 	if changed then

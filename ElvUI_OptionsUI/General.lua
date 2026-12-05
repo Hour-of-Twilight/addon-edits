@@ -351,7 +351,7 @@ E.Options.args.general = {
 							type = "color",
 							name = L["Backdrop Color"],
 							desc = L["Main backdrop color of the UI."],
-							hasAlpha = true,
+							hasAlpha = false,
 						},
 						backdropfadecolor = {
 							order = 3,

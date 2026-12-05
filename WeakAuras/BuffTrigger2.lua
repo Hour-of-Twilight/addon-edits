@@ -1721,7 +1721,7 @@ local function EventHandler(frame, event, arg1, arg2, ...)
         tinsert(unitsToRemove, unit)
       end
     end
-  elseif event == "UNIT_FLAGS" or event == "UNIT_NAME_UPDATE" or event == "PLAYER_FLAGS_CHANGED" then
+  elseif event == "UNIT_FLAGS" or event == "UNIT_NAME_UPDATE" or event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_LEVEL" then -- HoT: archetype arrives with UNIT_LEVEL
     if Private.multiUnitUnits.group[arg1] then
       RecheckActiveForUnitType("group", arg1, deactivatedTriggerInfos)
     end
@@ -1757,6 +1757,7 @@ frame:RegisterEvent("UNIT_AURA")
 frame:RegisterEvent("UNIT_NAME_UPDATE")
 frame:RegisterEvent("UNIT_FLAGS")
 frame:RegisterEvent("PLAYER_FLAGS_CHANGED")
+if Private.IS_HOT then frame:RegisterEvent("UNIT_LEVEL") end -- HoT
 frame:RegisterEvent("UNIT_PET")
 frame:RegisterEvent("RAID_TARGET_UPDATE")
 frame:RegisterEvent("PLAYER_FOCUS_CHANGED")

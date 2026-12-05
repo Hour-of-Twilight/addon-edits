@@ -131,13 +131,13 @@ function B:AlertMovers()
 	AlertFrameHolder:Point("TOP", E.UIParent, "TOP", 0, -18)
 
 	if type(_G["AlertFrame_FixAnchors"]) == "function" then
-		self:SecureHook("AlertFrame_FixAnchors", E.PostAlertMove)
+	self:SecureHook("AlertFrame_FixAnchors", E.PostAlertMove)
 	end
 	if type(_G["AchievementAlertFrame_FixAnchors"]) == "function" then
-		self:SecureHook("AchievementAlertFrame_FixAnchors")
+	self:SecureHook("AchievementAlertFrame_FixAnchors")
 	end
 	if type(_G["DungeonCompletionAlertFrame_FixAnchors"]) == "function" then
-		self:SecureHook("DungeonCompletionAlertFrame_FixAnchors")
+	self:SecureHook("DungeonCompletionAlertFrame_FixAnchors")
 	end
 
 	E:CreateMover(AlertFrameHolder, "AlertFrameMover", L["Loot / Alert Frames"], nil, nil, E.PostAlertMove, nil, nil, "general,blizzUIImprovements")

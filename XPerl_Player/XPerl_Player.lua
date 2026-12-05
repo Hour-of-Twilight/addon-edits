@@ -442,9 +442,20 @@ local function XPerl_Player_DruidBarUpdate(self)
 		end
 	end
 
+	local layout = druidBarExtra * 1000 + (pconf.repBar or 0) * 100 + (pconf.xpBar or 0) * 10 + (pconf.extendPortrait and 1 or 0)
+	if (self.hotDruidLayout == layout and not (self.hotDruidPortrait and not InCombatLockdown())) then
+		return	-- HoT: this runs every frame for every HoT player, so only re-lay out when something changed
+	end
+	self.hotDruidLayout = layout
+	self.hotDruidPortrait = nil
+
 	local h = 40 + ((druidBarExtra + (pconf.repBar or 0) + (pconf.xpBar or 0)) * 10)
-	if (pconf.extendPortrait and not InCombatLockdown()) then
-		self.portraitFrame:SetHeight(62 + druidBarExtra * 10 + (((pconf.xpBar or 0) + (pconf.repBar or 0)) * 10))
+	if (pconf.extendPortrait) then
+		if (InCombatLockdown()) then
+			self.hotDruidPortrait = true
+		else
+			self.portraitFrame:SetHeight(62 + druidBarExtra * 10 + (((pconf.xpBar or 0) + (pconf.repBar or 0)) * 10))
+		end
 	end
 	self.statsFrame:SetHeight(h)
 	XPerl_StatsFrameSetup(self, {druidBar, self.statsFrame.xpBar, self.statsFrame.repBar})
@@ -968,6 +979,7 @@ end
 
 -- XPerl_Player_SetWidth
 function XPerl_Player_SetWidth(self)
+	self.hotDruidLayout = nil	-- HoT: DruidBarUpdate re-applies its layout on the next update
 
 	pconf.size.width = max(0, pconf.size.width or 0)
 	if (pconf.percent) then

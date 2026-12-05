@@ -136,8 +136,14 @@
         <NormalTexture file="Interface\AddOns\Clique\images\icon_square_64"/>
     </CheckButton>
 
-    <Frame name="CliqueTabAlert" parentKey="alert" inherits="GlowBoxTemplate" parent="SpellBookFrame" enableMouse="true" hidden="true" frameStrata="DIALOG" framelevel="2">
+    <Frame name="CliqueTabAlert" parentKey="alert" parent="SpellBookFrame" enableMouse="true" hidden="true" frameStrata="DIALOG" framelevel="2">
         <Size x="220" y="100"/>
+        <!-- HoT: GlowBoxTemplate is Cataclysm UI, a plain backdrop stands in -->
+        <Backdrop bgFile="Interface\Tooltips\UI-Tooltip-Background" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
+            <EdgeSize><AbsValue val="16"/></EdgeSize>
+            <TileSize><AbsValue val="16"/></TileSize>
+            <BackgroundInsets><AbsInset left="4" right="4" top="4" bottom="4"/></BackgroundInsets>
+        </Backdrop>
         <Anchors>
             <Anchor point="LEFT" relativeTo="CliqueSpellTab" relativePoint="RIGHT" x="20" y="0"/>
         </Anchors>
@@ -163,7 +169,7 @@
                     </OnClick>
                 </Scripts>
             </Button>
-            <Frame name="$parentArrow" parentKey="arrow" inherits="GlowBoxArrowTemplate">
+            <Frame name="$parentArrow" parentKey="arrow">
                 <Anchors>
                     <Anchor point="RIGHT" relativePoint="LEFT" x="0" y="0"/>
                 </Anchors>
@@ -191,6 +197,8 @@
                 if self.text and self.text.SetSpacing then
                     self.text:SetSpacing(4)
                 end
+                self:SetBackdropColor(0, 0, 0, 0.9)
+                self:SetBackdropBorderColor(1, 0.82, 0)
 
             </OnLoad>
             <OnShow>
@@ -199,8 +207,14 @@
         </Scripts>
     </Frame>
 
-    <Frame name="CliqueDialog" toplevel="true" enableMouse="true" movable="true" inherits="BasicFrameTemplate" parent="UIParent" frameStrata="DIALOG" hidden="true">
+    <Frame name="CliqueDialog" toplevel="true" enableMouse="true" movable="true" parent="UIParent" frameStrata="DIALOG" hidden="true">
         <Size x="350" y="160"/>
+        <!-- HoT: BasicFrameTemplate is Cataclysm UI, a plain backdrop and close button stand in -->
+        <Backdrop bgFile="Interface\Tooltips\UI-Tooltip-Background" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
+            <EdgeSize><AbsValue val="16"/></EdgeSize>
+            <TileSize><AbsValue val="16"/></TileSize>
+            <BackgroundInsets><AbsInset left="4" right="4" top="4" bottom="4"/></BackgroundInsets>
+        </Backdrop>
         <Layers>
             <Layer level="OVERLAY"> 
                 <FontString name="$parentDesc" parentKey="desc" inherits="GameFontHighlightSmallLeftTop">
@@ -272,10 +286,15 @@
                     </OnMouseWheel>
                 </Scripts>
             </Button>
+            <Button name="$parentCloseButton" inherits="UIPanelCloseButton">
+                <Anchors>
+                    <Anchor point="TOPRIGHT" x="2" y="2"/>
+                </Anchors>
+            </Button>
             <Button name="$parentButtonAccept" parentKey="button_accept" inherits="UIPanelButtonTemplate2">
                 <Size x="80" y="22"/>
                 <Anchors>
-                    <Anchor point="BOTTOMRIGHT" x="-3" y="3"/>
+                    <Anchor point="BOTTOMRIGHT" x="-6" y="6"/>
                 </Anchors>
                 <Scripts>
                     <OnClick>
@@ -287,14 +306,17 @@
         <Scripts>
             <OnLoad>
                 table.insert(UISpecialFrames, "CliqueDialog")
+                self:SetBackdropColor(0, 0, 0, 0.95)
+                self:SetBackdropBorderColor(1, 0.82, 0)
             </OnLoad>
         </Scripts>
     </Frame>
 
     <!-- Main configuration frame -->
-    <Frame name="CliqueConfig" inherits="ButtonFrameTemplate" parent="UIParent" hidden="true">
+    <!-- HoT: ButtonFrameTemplate is Cataclysm UI, CliqueConfig:SetupGUI draws the frame, 353 wide fits both columns -->
+    <Frame name="CliqueConfig" parent="UIParent" enableMouse="true" hidden="true">
         <Size>
-            <AbsDimension x="333" y="475"/>
+            <AbsDimension x="353" y="475"/>
         </Size>
         <Anchors>
             <Anchor point="CENTER" x="0" y="0"/>
@@ -368,7 +390,7 @@
                     <Button name="$parentButtonSpell" parentKey="button_spell" inherits="UIPanelButtonTemplate2">
                         <Size x="100" y="22"/>
                         <Anchors>
-                            <Anchor point="BOTTOMLEFT" relativeTo="CliqueConfig"/>
+                            <Anchor point="BOTTOMLEFT" relativeTo="CliqueConfig" x="14" y="12"/>
                         </Anchors>
                         <Scripts>
                             <OnClick>
@@ -390,7 +412,7 @@
                     <Button name="$parentButtonOptions" parentKey="button_options" inherits="UIPanelButtonTemplate2">
                         <Size x="80" y="22"/>
                         <Anchors>
-                            <Anchor point="BOTTOMRIGHT" relativeTo="CliqueConfig"/>
+                            <Anchor point="BOTTOMRIGHT" relativeTo="CliqueConfig" x="-14" y="12"/>
                         </Anchors>
                         <Scripts>
                             <OnClick>
@@ -529,7 +551,7 @@
                     <Button name="$parentButtonSave" parentKey="button_save" inherits="UIPanelButtonTemplate2">
                         <Size x="80" y="22"/>
                         <Anchors>
-                            <Anchor point="BOTTOMLEFT" relativeTo="CliqueConfig"/>
+                            <Anchor point="BOTTOMLEFT" relativeTo="CliqueConfig" x="14" y="12"/>
                         </Anchors>
                         <Scripts>
                             <OnClick>
@@ -540,7 +562,7 @@
                     <Button name="$parentButtonCancel" parentKey="button_cancel" inherits="UIPanelButtonTemplate2">
                         <Size x="80" y="22"/>
                         <Anchors>
-                            <Anchor point="BOTTOMRIGHT" relativeTo="CliqueConfig"/>
+                            <Anchor point="BOTTOMRIGHT" relativeTo="CliqueConfig" x="-14" y="12"/>
                         </Anchors>
                         <Scripts>
                             <OnClick>
@@ -552,8 +574,14 @@
             </Frame> <!-- Page 3 - Macro Edit Page -->
 
             <!-- Alert above the spellbook to show we're in binding mode -->
-            <Frame name="CliqueConfigBindAlert" parentKey="bindAlert" inherits="GlowBoxTemplate" hidden="false" frameStrata="DIALOG" framelevel="2">
+            <Frame name="CliqueConfigBindAlert" parentKey="bindAlert" hidden="false" frameStrata="DIALOG" framelevel="2">
                 <Size x="235" y="43"/>
+                <!-- HoT: GlowBoxTemplate is Cataclysm UI, a plain backdrop stands in -->
+                <Backdrop bgFile="Interface\Tooltips\UI-Tooltip-Background" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
+                    <EdgeSize><AbsValue val="16"/></EdgeSize>
+                    <TileSize><AbsValue val="16"/></TileSize>
+                    <BackgroundInsets><AbsInset left="4" right="4" top="4" bottom="4"/></BackgroundInsets>
+                </Backdrop>
                 <Anchors>
                     <Anchor point="BOTTOMLEFT" relativeTo="SpellButton1" relativePoint="TOP" x="-40" y="25"/>
                 </Anchors>
@@ -568,7 +596,7 @@
                     </Layer>
                 </Layers>
                 <Frames>
-                    <Frame name="$parentArrow" parentKey="arrow" inherits="GlowBoxArrowTemplate">
+                    <Frame name="$parentArrow" parentKey="arrow">
                         <Anchors>
                             <Anchor point="TOP" relativePoint="BOTTOMLEFT" x="40" y="1"/>
                         </Anchors>
@@ -577,6 +605,8 @@
                 <Scripts>
                     <OnLoad>
                         self.text:SetSpacing(4)
+                        self:SetBackdropColor(0, 0, 0, 0.9)
+                        self:SetBackdropBorderColor(1, 0.82, 0)
                     </OnLoad>
                 </Scripts>
             </Frame> <!-- End bindAlert -->

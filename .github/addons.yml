@@ -164,6 +164,7 @@ addons:
       - XPerl_Target
       - XPerl_TargetTarget
       - XPerl_Tutorial
+
   - id: weakauras
     name: WeakAuras
     summary: Custom on-screen alerts for buffs, cooldowns, procs and more.
@@ -174,3 +175,11 @@ addons:
       - WeakAurasOptions
       - WeakAurasArchive
       - WeakAurasModelPaths
+
+  - id: clique
+    name: Clique
+    summary: Click-casting on unit frames, bound from the spellbook.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: Clique
+    folders:
+      - Clique

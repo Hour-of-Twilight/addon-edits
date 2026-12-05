@@ -257,7 +257,7 @@ function UF:PostUpdateHealthColor(unit, r, g, b)
 
 			if UnitIsPlayer(unit) then
 				local Class = E:GetServerClassToken(unit)
-					color = parent.colors.class[Class]
+				color = parent.colors.class[Class]
 			elseif reaction then
 				color = parent.colors.reaction[reaction]
 			end
