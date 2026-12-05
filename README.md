@@ -49,6 +49,12 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **XPerl_RaidAdmin** / **XPerl_RaidHelper** / **XPerl_RaidMonitor** — Raid tools (roster check, tank targets, raid health monitor)
 - **XPerl_ArcaneBar** / **XPerl_CustomHighlight** — Cast bars and custom highlighting
 - **XPerl_Options** / **XPerl_Tutorial** — Options panel (`/xperl`) and tutorial
+### WeakAuras Suite
+
+- **WeakAuras** — Custom on-screen alerts for buffs, cooldowns, procs and more
+- **WeakAurasOptions** — WeakAuras configuration panel
+- **WeakAurasArchive** — Stores old versions of auras for WeakAuras' update feature
+- **WeakAurasModelPaths** — 3D model path data for the WeakAuras model picker
 
 ### Other
 

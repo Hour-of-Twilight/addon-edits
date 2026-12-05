@@ -164,3 +164,13 @@ addons:
       - XPerl_Target
       - XPerl_TargetTarget
       - XPerl_Tutorial
+  - id: weakauras
+    name: WeakAuras
+    summary: Custom on-screen alerts for buffs, cooldowns, procs and more.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: WeakAuras
+    folders:
+      - WeakAuras
+      - WeakAurasOptions
+      - WeakAurasArchive
+      - WeakAurasModelPaths
