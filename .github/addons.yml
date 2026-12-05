@@ -141,6 +141,29 @@ addons:
     folders:
       - TBag
 
+  - id: xperl
+    name: X-Perl UnitFrames
+    summary: Player, target, party and raid frames with HoT archetypes and heal prediction.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: XPerl
+    folders:
+      - XPerl
+      - XPerl_ArcaneBar
+      - XPerl_CustomHighlight
+      - XPerl_Options
+      - XPerl_Party
+      - XPerl_PartyPet
+      - XPerl_Player
+      - XPerl_PlayerBuffs
+      - XPerl_PlayerPet
+      - XPerl_RaidAdmin
+      - XPerl_RaidFrames
+      - XPerl_RaidHelper
+      - XPerl_RaidMonitor
+      - XPerl_RaidPets
+      - XPerl_Target
+      - XPerl_TargetTarget
+      - XPerl_Tutorial
   - id: weakauras
     name: WeakAuras
     summary: Custom on-screen alerts for buffs, cooldowns, procs and more.
