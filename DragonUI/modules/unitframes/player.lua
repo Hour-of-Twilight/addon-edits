@@ -1627,7 +1627,8 @@ end
 
 local function RefreshFocusText()
     local config = GetPlayerConfig()
-    if (config and config.alwaysShowAlternateManaText) or PlayerFrameFocusBar:IsMouseOver() then
+    local native = PlayerFrameFocusBar.TextString and PlayerFrameFocusBar.TextString:IsShown()
+    if (config and config.alwaysShowAlternateManaText) or native or PlayerFrameFocusBar:IsMouseOver() then
         UpdateFocusText()
     else
         HideFocusTextElements()
@@ -1663,6 +1664,9 @@ function PlayerArt.ApplyFocusBar()
         bar:HookScript("OnMinMaxChanged", OnBarChanged)
         bar:HookScript("OnEnter", RefreshFocusText)
         bar:HookScript("OnLeave", RefreshFocusText)
+        hooksecurefunc("TextStatusBar_UpdateTextString", function(statusBar)
+            if statusBar == bar then RefreshFocusText() end
+        end)
         PlayerArt.ApplyFill(bar)
     end
     bar:SetAlpha(IsInVehicle() and 0 or 1)
