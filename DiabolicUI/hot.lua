@@ -43,9 +43,11 @@ HoT.ComboAnchor = function()
 end
 
 -- Heal prediction ----------------------------------------------------------
--- Incoming heals and absorbs, drawn like HoT's own unit frames and following HoT's
--- "Health Prediction" settings (Settings > HoT UI). Works on the addon's StatusBar
--- handler (left to right) and on its Orb handler (fills bottom to top, clipped to the globe).
+-- Incoming heals, absorb shields and heal absorbs, drawn like HoT's own unit frames
+-- (FrameXML/HealPrediction.lua) and following HoT's "Health Prediction" settings (Settings > HoT UI).
+-- Works on the addon's StatusBar handler (left to right) and on its Orb handler (fills bottom to top,
+-- clipped to the globe). Like HoT: a shield that doesn't fit in the missing health shows as a glow at
+-- the full end (the top of a globe), and a heal absorb bigger than the health as a glow at the empty end.
 local settings = {}
 
 local function cvarOn(name, default)
@@ -63,7 +65,20 @@ local function cvarColor(name)
 		(tonumber(v:sub(5, 6), 16) or 255) / 255 }
 end
 
-local predictions = {} -- every prediction display, to recolour when settings change
+-- amounts as HoT shows them: 950, 1.2k, 12k, 1.2m
+local function formatAmount(amount)
+	amount = math.floor(amount + .5)
+	if amount >= 1000000 then
+		return ("%.1f%s"):format(amount / 1000000, MEGA_SUFFIX or "m")
+	elseif amount >= 10000 then
+		return ("%d%s"):format(math.floor(amount / 1000), KILO_SUFFIX or "k")
+	elseif amount >= 1000 then
+		return ("%.1f%s"):format(amount / 1000, KILO_SUFFIX or "k")
+	end
+	return tostring(amount)
+end
+
+local predictions = {} -- every prediction display: recoloured and redrawn when settings change
 
 local function colorize(p)
 	local c = settings
@@ -72,11 +87,15 @@ local function colorize(p)
 		p.otherHeal.tex:SetVertexColor(c.otherHeal[1], c.otherHeal[2], c.otherHeal[3], .75)
 		p.absorb.tex:SetVertexColor(c.absorb[1], c.absorb[2], c.absorb[3], .6)
 		p.healAbsorb.tex:SetVertexColor(c.healAbsorb[1], c.healAbsorb[2], c.healAbsorb[3], .75)
+		p.overAbsorbGlow.tex:SetVertexColor(c.absorb[1], c.absorb[2], c.absorb[3], 1)
+		p.overHealAbsorbGlow.tex:SetVertexColor(c.healAbsorb[1], c.healAbsorb[2], c.healAbsorb[3], 1)
 	else
 		p.myHeal:SetTexture(c.myHeal[1], c.myHeal[2], c.myHeal[3])
 		p.otherHeal:SetTexture(c.otherHeal[1], c.otherHeal[2], c.otherHeal[3])
 		p.absorb:SetVertexColor(c.absorb[1], c.absorb[2], c.absorb[3])
 		p.healAbsorb:SetVertexColor(c.healAbsorb[1], c.healAbsorb[2], c.healAbsorb[3])
+		p.overAbsorbGlow:SetVertexColor(c.absorb[1], c.absorb[2], c.absorb[3])
+		p.overHealAbsorbGlow:SetVertexColor(c.healAbsorb[1], c.healAbsorb[2], c.healAbsorb[3])
 	end
 	p.absorbText:SetTextColor(c.absorbText[1], c.absorbText[2], c.absorbText[3])
 	p.healText:SetTextColor(c.healText[1], c.healText[2], c.healText[3])
@@ -95,12 +114,15 @@ local function readSettings()
 	settings.healText = cvarColor("healPredictionHealTextColor")
 	for p in pairs(predictions) do
 		colorize(p)
+		if p.unit then
+			HoT.UpdateHealPrediction(p.bar, p.unit)
+		end
 	end
 end
 readSettings()
 
 -- Orb band: a clipped copy of the globe texture showing fraction a..b of the globe's height.
-local function createBand(orb, level)
+local function createBand(orb, level, blend)
 	local scaffold = orb:GetScaffold()
 	local child = CreateFrame("Frame", nil, scaffold)
 	child:SetSize(scaffold:GetSize())
@@ -111,6 +133,9 @@ local function createBand(orb, level)
 	local tex = child:CreateTexture(nil, "ARTWORK")
 	tex:SetAllPoints()
 	tex:SetTexture(scaffold.bar:GetTexture())
+	if blend then
+		tex:SetBlendMode(blend)
+	end
 	clip.tex, clip.child = tex, child
 	clip:Hide()
 	return clip
@@ -133,16 +158,26 @@ end
 local function placeBar(tex, frame, a, b)
 	a, b = math_max(0, math_min(1, a)), math_max(0, math_min(1, b))
 	local width = frame:GetWidth()
-	if b <= a or width <= 0 then tex:Hide() return end
+	if b <= a or width <= 0 then
+		tex:Hide()
+		if tex.overlay then tex.overlay:Hide() end
+		return
+	end
 	tex:ClearAllPoints()
 	tex:SetPoint("TOPLEFT", frame, "TOPLEFT", a * width, 0)
 	tex:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", a * width, 0)
 	tex:SetWidth((b - a) * width)
 	tex:Show()
+	if tex.overlay then -- HoT's striped shield overlay, tiled in 32 pixel squares
+		tex.overlay:SetTexCoord(0, (b - a) * width / 32, 0, frame:GetHeight() / 32)
+		tex.overlay:Show()
+	end
 end
 
+local GLOW_CAP = .07 -- height of the over-shield and over-heal-absorb caps on a globe
+
 local function create(bar)
-	local p = { orb = bar:GetObjectType() == "Orb" }
+	local p = { orb = bar:GetObjectType() == "Orb", bar = bar }
 	local textParent
 	if p.orb then
 		-- above the globe's fill and shade (scaffold + 1 and + 2), below its overlay (scaffold + 5)
@@ -150,6 +185,8 @@ local function create(bar)
 		p.myHeal = createBand(bar, 3)
 		p.otherHeal = createBand(bar, 3)
 		p.absorb = createBand(bar, 4)
+		p.overAbsorbGlow = createBand(bar, 4, "ADD")
+		p.overHealAbsorbGlow = createBand(bar, 4, "ADD")
 		textParent = bar:GetOverlay()
 	else
 		local frame = bar:GetScaffold()
@@ -157,8 +194,24 @@ local function create(bar)
 		p.otherHeal = frame:CreateTexture(nil, "ARTWORK")
 		p.absorb = frame:CreateTexture(nil, "ARTWORK")
 		p.absorb:SetTexture([[Interface\RaidFrame\Shield-Fill]])
+		p.absorb.overlay = frame:CreateTexture(nil, "OVERLAY")
+		p.absorb.overlay:SetTexture([[Interface\RaidFrame\Shield-Overlay]], true)
+		p.absorb.overlay:SetAllPoints(p.absorb)
+		p.absorb.overlay:Hide()
 		p.healAbsorb = frame:CreateTexture(nil, "ARTWORK")
 		p.healAbsorb:SetTexture([[Interface\RaidFrame\Absorb-Fill]], true)
+		p.overAbsorbGlow = frame:CreateTexture(nil, "OVERLAY")
+		p.overAbsorbGlow:SetTexture([[Interface\RaidFrame\Shield-Overshield]])
+		p.overAbsorbGlow:SetBlendMode("ADD")
+		p.overAbsorbGlow:SetWidth(16)
+		p.overAbsorbGlow:SetPoint("TOPLEFT", frame, "TOPRIGHT", -7, 0)
+		p.overAbsorbGlow:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", -7, 0)
+		p.overHealAbsorbGlow = frame:CreateTexture(nil, "OVERLAY")
+		p.overHealAbsorbGlow:SetTexture([[Interface\RaidFrame\Absorb-Overabsorb]])
+		p.overHealAbsorbGlow:SetBlendMode("ADD")
+		p.overHealAbsorbGlow:SetWidth(16)
+		p.overHealAbsorbGlow:SetPoint("TOPRIGHT", frame, "TOPLEFT", 7, 0)
+		p.overHealAbsorbGlow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", 7, 0)
 		textParent = frame
 	end
 	p.absorbText = textParent:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
@@ -177,6 +230,8 @@ end
 
 local function hideAll(p)
 	p.myHeal:Hide() p.otherHeal:Hide() p.absorb:Hide() p.healAbsorb:Hide()
+	if p.absorb.overlay then p.absorb.overlay:Hide() end
+	p.overAbsorbGlow:Hide() p.overHealAbsorbGlow:Hide()
 	p.absorbText:Hide() p.healText:Hide()
 end
 
@@ -185,6 +240,7 @@ HoT.UpdateHealPrediction = function(bar, unit)
 	if not UnitGetIncomingHeals then return end
 	bar.hotPred = bar.hotPred or create(bar)
 	local p = bar.hotPred
+	p.unit = unit
 	local health, maxHealth = UnitHealth(unit or ""), UnitHealthMax(unit or "")
 	if not unit or not UnitExists(unit) or UnitIsDeadOrGhost(unit) or (UnitIsPlayer(unit) and not UnitIsConnected(unit))
 			or maxHealth <= 0 then
@@ -193,15 +249,27 @@ HoT.UpdateHealPrediction = function(bar, unit)
 	local allHeal = UnitGetIncomingHeals(unit) or 0
 	local myHeal = UnitGetIncomingHeals(unit, "player") or 0
 	local absorb = UnitGetTotalAbsorbs(unit) or 0
-	local healAbsorb = math_min(UnitGetTotalHealAbsorbs(unit) or 0, health)
+	local healAbsorb = UnitGetTotalHealAbsorbs(unit) or 0
 	local absorbAmount, healAmount = absorb, allHeal
 	if not settings.absorbOn then absorb = 0 end
+
+	-- the same rules as HoT's HealPrediction_Update
+	local overHealAbsorb = health < healAbsorb
+	healAbsorb = math_min(healAbsorb, health)
 	allHeal = math_min(allHeal, maxHealth - health + healAbsorb) -- never past full health
 	myHeal = math_min(myHeal, allHeal)
-	if settings.overlap then
-		absorb = math_min(absorb, maxHealth)
-	else
-		absorb = math_min(absorb, math_max(0, maxHealth - math_max(health, health - healAbsorb + allHeal)))
+	local overAbsorb, overlap = false, false
+	if health - healAbsorb + allHeal + absorb >= maxHealth or health + absorb >= maxHealth then
+		overAbsorb = absorb > 0
+		if settings.overlap then
+			overlap = true
+			overAbsorb = absorb > maxHealth
+			absorb = math_min(absorb, maxHealth)
+		elseif allHeal > healAbsorb then
+			absorb = math_max(0, maxHealth - (health - healAbsorb + allHeal))
+		else
+			absorb = math_max(0, maxHealth - health)
+		end
 	end
 
 	-- start from what the bar shows (it animates towards the real value)
@@ -217,26 +285,39 @@ HoT.UpdateHealPrediction = function(bar, unit)
 	place(p.healAbsorb, frame, h0 + allHeal / maxHealth, e)
 	place(p.myHeal, frame, h0, h0 + myHeal / maxHealth)
 	place(p.otherHeal, frame, h0 + myHeal / maxHealth, h0 + allHeal / maxHealth)
-	if settings.overlap and health + absorb >= maxHealth then
+	if overlap then
 		place(p.absorb, frame, 1 - absorb / maxHealth, 1)
 	else
 		local a0 = math_max(e, h0 + allHeal / maxHealth)
 		place(p.absorb, frame, a0, a0 + absorb / maxHealth)
 	end
+
+	if p.orb then
+		if overAbsorb then placeBand(p.overAbsorbGlow, frame, 1 - GLOW_CAP, 1) else p.overAbsorbGlow:Hide() end
+		if overHealAbsorb then placeBand(p.overHealAbsorbGlow, frame, 0, GLOW_CAP) else p.overHealAbsorbGlow:Hide() end
+	else
+		if overAbsorb then p.overAbsorbGlow:Show() else p.overAbsorbGlow:Hide() end
+		if overHealAbsorb then p.overHealAbsorbGlow:Show() else p.overHealAbsorbGlow:Hide() end
+	end
+
 	if settings.absorbTextOn and absorbAmount > 0 then
-		p.absorbText:SetText(absorbAmount)
+		p.absorbText:SetText(formatAmount(absorbAmount))
 		p.absorbText:Show()
 	else
 		p.absorbText:Hide()
 	end
 	if settings.healTextOn and healAmount > 0 and health < maxHealth then
-		p.healText:SetText("+" .. healAmount)
+		p.healText:SetText("+" .. formatAmount(healAmount))
 		p.healText:Show()
 	else
 		p.healText:Hide()
 	end
 end
 
+-- HoT's Settings window calls HealPrediction_ApplyOptions when the Health Prediction options change
+if type(HealPrediction_ApplyOptions) == "function" then
+	hooksecurefunc("HealPrediction_ApplyOptions", readSettings)
+end
 local events = CreateFrame("Frame")
 events:RegisterEvent("CVAR_UPDATE")
 events:RegisterEvent("PLAYER_LOGIN")
