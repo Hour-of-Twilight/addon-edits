@@ -8,7 +8,7 @@ local secondaryTokens = {
     ["Mana per 5"] = "ITEM_MOD_MANA_REGENERATION_SHORT",
     ["Life Leech"] = "ITEM_MOD_LIFE_LEECH_RATING_SHORT",
 }
-local weights, window, refreshCatalog, readAltRanges
+local weights, refreshCatalog, readAltRanges
 local minimapButton
 local primaryCount = 5
 local pool = {}
@@ -117,536 +117,263 @@ local function importBuild(code)
     return true
 end
 
+-- Settings: a panel on HoT's Settings > AddOns tab (Interface Options on other clients). Settings apply as
+-- they change: HoT never calls a panel's cancel.
+local panel = CreateFrame("Frame", "HoTStatWeightsPanel", UIParent)
+panel.name = "HoT Stat Weights"
+panel:Hide()
+InterfaceOptions_AddCategory(panel)
+
 local function openSettings()
-    if window then
-        if window:IsShown() then window:Hide() else window:Show() end
+    _G.InterfaceOptionsFrame_OpenToCategory(panel) -- HoT opens its Settings window at this panel
+end
+
+local ARMOR_TYPES = {"Any", "Cloth", "Leather", "Mail", "Plate"}
+local built, content, scroll, layout, update
+local mainSliders, secondarySliders, sliderCount = {}, {}, 0
+local headers = {}
+local intro, noSecondary, armorDrop, armorSlider, codeBox, exportButton, importButton, codeHint, minimapCheck
+
+local function newSlider(onChange)
+    sliderCount = sliderCount + 1
+    local name = "HoTStatWeightsSlider" .. sliderCount
+    local slider = CreateFrame("Slider", name, content, "OptionsSliderTemplate")
+    slider:SetMinMaxValues(0, 10)
+    slider:SetValueStep(1)
+    _G[name .. "Low"]:SetText("0")
+    _G[name .. "High"]:SetText("10")
+    slider.label = _G[name .. "Text"]
+    slider:SetScript("OnValueChanged", function(self, value)
+        if self.updating then return end
+        onChange(self, math.floor(value + 0.5))
+    end)
+    return slider
+end
+
+local function statSlider(list)
+    local slider = newSlider(function(self, value)
+        if not self.stat then return end
+        weights[self.stat] = value
+        update()
+    end)
+    list[#list + 1] = slider
+    return slider
+end
+
+-- Secondary stats the player has discovered on gear, sorted by name.
+local function secondaryStats()
+    local list = {}
+    for i = primaryCount + 1, #stats do
+        if weights.confirmed[stats[i]] then list[#list + 1] = stats[i] end
+    end
+    table.sort(list, function(a, b)
+        local left, right = (titles[a] or a):lower(), (titles[b] or b):lower()
+        if left == right then return a < b end
+        return left < right
+    end)
+    return list
+end
+
+update = function()
+    local totals = weightTotals()
+    local function show(slider, stat)
+        local value = weights[stat]
+        local total = totals[pool[stat]]
+        slider.stat = stat
+        slider.updating = true
+        slider:SetValue(value)
+        slider.updating = nil
+        slider.label:SetFormattedText("%s: %d  |cffaaaaaa(%.0f%%)|r", titles[stat] or stat, value,
+            total > 0 and value * 100 / total or 0)
+        slider:Show()
+    end
+    for i = 1, primaryCount do show(mainSliders[i], stats[i]) end
+    local secondary = secondaryStats()
+    for i, stat in ipairs(secondary) do show(secondarySliders[i] or statSlider(secondarySliders), stat) end
+    for i = #secondary + 1, #secondarySliders do
+        secondarySliders[i].stat = nil
+        secondarySliders[i]:Hide()
+    end
+    if #secondary == 0 then noSecondary:Show() else noSecondary:Hide() end
+    armorSlider.updating = true
+    armorSlider:SetValue(weights.armorPriority)
+    armorSlider.updating = nil
+    armorSlider.label:SetFormattedText("Armor priority: %d  |cffaaaaaa(100 Armor = %d points)|r",
+        weights.armorPriority, weights.armorPriority)
+    UIDropDownMenu_SetSelectedValue(armorDrop, weights.armorType or "Any")
+    UIDropDownMenu_SetText(armorDrop, weights.armorType or "Any")
+    minimapCheck:SetChecked(weights.showMinimapButton)
+end
+
+-- Places everything top to bottom for the current width (two columns of sliders).
+layout = function()
+    local width = scroll:GetWidth()
+    if not width or width <= 0 then
+        -- not sized yet (the Settings window lays the panel out after showing it): try again next frame
+        scroll:SetScript("OnUpdate", function(self)
+            self:SetScript("OnUpdate", nil)
+            if self:GetWidth() > 0 then layout() end
+        end)
         return
     end
-    window = CreateFrame("Frame", "HoTStatWeightsSettings", UIParent)
-    local minW, minH = 620, 630
-    local bannerHeight = 100
-    local scale = math.min(1, (UIParent:GetWidth()-20)/minW, (UIParent:GetHeight()-20)/(minH+bannerHeight))
-    local maxW, maxH = (UIParent:GetWidth()-20)/scale, (UIParent:GetHeight()-20)/scale-bannerHeight
-    local size = weights.windowSize or {}
-    window:SetResizable(true)
-    window:SetMinResize(minW, minH)
-    window:SetMaxResize(maxW, maxH)
-    window:SetSize(math.max(minW, math.min(maxW, tonumber(size.width) or 720)),
-        math.max(minH, math.min(maxH, tonumber(size.height) or 620)))
-    window:SetPoint("CENTER", UIParent, "CENTER", 0, -bannerHeight/2)
-    window:SetFrameStrata("DIALOG")
-    window:SetScale(scale)
-    window:SetClampedToScreen(true)
-    window:SetClampRectInsets(0, 0, bannerHeight, 0)
-    window:EnableMouse(true)
-    window:SetMovable(true)
-    window:RegisterForDrag("LeftButton")
-    window:SetScript("OnDragStart", window.StartMoving)
-    window:SetScript("OnDragStop", window.StopMovingOrSizing)
-    local shell = CreateFrame("Frame", nil, window)
-    shell:SetFrameLevel(window:GetFrameLevel())
-    shell:SetPoint("TOPLEFT", window, "TOPLEFT", 0, bannerHeight)
-    shell:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT")
-    shell:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize=14, insets={left=3,right=3,top=3,bottom=3}})
-    shell:SetBackdropColor(0.025, 0.067, 0.072, 0.99)
-    shell:SetBackdropBorderColor(0.82, 0.65, 0.36)
-    -- Sample the unlettered lower-right corner of the crest. Mirrored edges
-    -- keep the grain continuous, including the partial tiles along the frame.
-    local crestPath = "Interface\\AddOns\\HoT_StatWeights\\TwilightCrest.blp"
-    local grain = {}
-    local function layoutGrain(width, height)
-        local used = 0
-        local tileW, tileH = 148, 135
-        local innerW, innerH = width - 12, height + bannerHeight - 12
-        for y = 0, math.ceil(innerH / tileH) - 1 do
-            for x = 0, math.ceil(innerW / tileW) - 1 do
-                used = used + 1
-                local tile = grain[used]
-                if not tile then
-                    tile = shell:CreateTexture(nil, "ARTWORK")
-                    tile:SetTexture(crestPath)
-                    grain[used] = tile
-                end
-                local w = math.min(tileW, innerW - x * tileW)
-                local h = math.min(tileH, innerH - y * tileH)
-                local u, du = 0.88, 0.115
-                local v, dv = 0.70, 0.29
-                if x % 2 == 1 then u, du = u + du, -du end
-                if y % 2 == 1 then v, dv = v + dv, -dv end
-                tile:SetTexCoord(u, u + du * w / tileW, v, v + dv * h / tileH)
-                tile:SetSize(w, h)
-                tile:SetPoint("TOPLEFT", shell, "TOPLEFT", 6 + x * tileW, -6 - y * tileH)
-                tile:Show()
+    content:SetWidth(width)
+    local column = (width - 52) / 2
+    intro:SetWidth(width - 20)
+    local y = -(16 + intro:GetHeight() + 20)
+    local function header(index)
+        headers[index]:ClearAllPoints()
+        headers[index]:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
+        y = y - 26
+    end
+    local function sliders(list)
+        local shown = 0
+        for _, slider in ipairs(list) do
+            if slider:IsShown() then
+                local col, row = shown % 2, math.floor(shown / 2)
+                slider:ClearAllPoints()
+                slider:SetPoint("TOPLEFT", content, "TOPLEFT", 16 + col * (column + 20), y - 14 - row * 46)
+                slider:SetWidth(column)
+                shown = shown + 1
             end
         end
-        for i = used + 1, #grain do grain[i]:Hide() end
+        y = y - math.ceil(shown / 2) * 46 - 10
     end
-    local function surface(parent, r, g, b, alpha)
-        local texture = parent:CreateTexture(nil, "BACKGROUND")
-        texture:SetTexture(r, g, b, alpha)
-        texture:SetAllPoints()
-        return texture
+    header(1)
+    sliders(mainSliders)
+    header(2)
+    if noSecondary:IsShown() then
+        noSecondary:ClearAllPoints()
+        noSecondary:SetPoint("TOPLEFT", content, "TOPLEFT", 16, y)
+        noSecondary:SetWidth(width - 32)
+        y = y - noSecondary:GetHeight() - 16
     end
-    local header = CreateFrame("Frame", nil, window)
-    header:SetPoint("TOPLEFT", 6, 0)
-    header:SetPoint("TOPRIGHT", -6, 0)
-    header:SetHeight(105)
-    local banner = CreateFrame("Frame", nil, window)
-    banner:SetPoint("BOTTOMLEFT", window, "TOPLEFT", 6, 0)
-    banner:SetPoint("BOTTOMRIGHT", window, "TOPRIGHT", -6, 0)
-    banner:SetHeight(bannerHeight-6)
-    local crest = banner:CreateTexture(nil, "OVERLAY")
-    crest:SetTexture(crestPath)
-    crest:SetSize(252, 94)
-    crest:SetPoint("CENTER")
-    local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", shell, "TOPRIGHT", -4, -4)
-    table.insert(UISpecialFrames, window:GetName())
+    sliders(secondarySliders)
+    header(3)
+    armorDrop:ClearAllPoints()
+    armorDrop:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y - 2)
+    armorSlider:ClearAllPoints()
+    armorSlider:SetPoint("TOPLEFT", content, "TOPLEFT", 16 + column + 20, y - 14)
+    armorSlider:SetWidth(column)
+    y = y - 56
+    header(4)
+    codeHint:ClearAllPoints()
+    codeHint:SetPoint("TOPLEFT", content, "TOPLEFT", 16, y)
+    codeHint:SetWidth(width - 32)
+    y = y - codeHint:GetHeight() - 8
+    codeBox:ClearAllPoints()
+    codeBox:SetPoint("TOPLEFT", content, "TOPLEFT", 22, y)
+    codeBox:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+    y = y - 28
+    exportButton:ClearAllPoints()
+    exportButton:SetPoint("TOPLEFT", content, "TOPLEFT", 16, y)
+    importButton:ClearAllPoints()
+    importButton:SetPoint("LEFT", exportButton, "RIGHT", 8, 0)
+    y = y - 40
+    minimapCheck:ClearAllPoints()
+    minimapCheck:SetPoint("TOPLEFT", content, "TOPLEFT", 12, y)
+    y = y - 36
+    content:SetHeight(-y)
+end
 
-    local function fontSize(label, size)
-        local path, _, flags = label:GetFont()
-        label:SetFont(path, size, flags)
-        label:SetShadowOffset(1, -1)
+local function build()
+    built = true
+    scroll = CreateFrame("ScrollFrame", "HoTStatWeightsPanelScroll", panel, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -8)
+    scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 8)
+    content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(1, 1)
+    scroll:SetScrollChild(content)
+    scroll:SetScript("OnSizeChanged", function() layout() end)
+
+    local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -6)
+    title:SetText("HoT Stat Weights")
+    intro = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    intro:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+    intro:SetJustifyH("LEFT")
+    intro:SetText("Set how much each stat matters to your build: 0 is off, 1 to 10 is its priority. Main and "
+        .. "secondary stats each share 100% between their stats. Item tooltips show how well each stat rolled, and "
+        .. "a Build Score: (weighted stats + armor points), plus 10% when the armor type matches.")
+
+    for index, text in ipairs({"Main Stats", "Secondary Stats", "Armor", "Build Code"}) do
+        headers[index] = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        headers[index]:SetText(text)
     end
-    local function caption(parent, font, text, x, y)
-        local label = parent:CreateFontString(nil, "OVERLAY", font)
-        label:SetPoint("TOPLEFT", x, -y)
-        fontSize(label, font == "GameFontNormalLarge" and 21 or 17)
-        label:SetText(text)
-        return label
-    end
-    local function divider()
-        local texture = window:CreateTexture(nil, "ARTWORK")
-        texture:SetTexture(0.55, 0.45, 0.29, 0.55)
-        texture:SetHeight(1)
-        texture:SetPoint("TOPLEFT", 24, -106)
-        texture:SetPoint("TOPRIGHT", -24, -106)
-    end
-    local heading = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    heading:SetPoint("TOP", header, "TOP", 0, -6)
-    heading:SetText("Build Score")
-    fontSize(heading, 43)
-    heading:SetTextColor(1, 0.85, 0.56)
-    local rules = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    rules:SetPoint("TOP", heading, "BOTTOM", 0, -4)
-    fontSize(rules, 17)
-    rules:SetJustifyH("CENTER")
-    rules:SetText("Priority 1–10   ·   0 = off\nEach group shares 100%.")
-    divider()
-    local mainPage = CreateFrame("Frame", nil, window)
-    mainPage:SetAllPoints()
-    local minimapCheck = CreateFrame("CheckButton", nil, mainPage, "UICheckButtonTemplate")
-    minimapCheck:SetSize(28, 28)
-    minimapCheck:SetPoint("BOTTOMLEFT", 25, 12)
-    local minimapLabel = minimapCheck:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    minimapLabel:SetPoint("LEFT", minimapCheck, "RIGHT", 4, 0)
-    minimapLabel:SetText("Show minimap button  |cffcedbd9(/hotsw)|r")
-    fontSize(minimapLabel, 17)
-    minimapCheck:SetHitRectInsets(0, -minimapLabel:GetStringWidth()-5, 0, 0)
-    minimapCheck:SetChecked(weights.showMinimapButton)
+    for i = 1, primaryCount do statSlider(mainSliders) end
+    noSecondary = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    noSecondary:SetJustifyH("LEFT")
+    noSecondary:SetText("None discovered yet. Hover gear with rolled secondary stats to add them here.")
+
+    armorDrop = CreateFrame("Frame", "HoTStatWeightsArmorType", content, "UIDropDownMenuTemplate")
+    UIDropDownMenu_SetWidth(armorDrop, 140)
+    UIDropDownMenu_Initialize(armorDrop, function()
+        for _, kind in ipairs(ARMOR_TYPES) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text, info.value = kind, kind
+            info.checked = (weights.armorType or "Any") == kind
+            info.func = function()
+                weights.armorType = kind
+                update()
+            end
+            UIDropDownMenu_AddButton(info)
+        end
+    end)
+    armorSlider = newSlider(function(_, value)
+        weights.armorPriority = value
+        update()
+    end)
+
+    codeHint = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    codeHint:SetJustifyH("LEFT")
+    codeHint:SetText("Export puts this character's build in the box to copy (Ctrl+C). To use someone's build, "
+        .. "paste their code and press Import.")
+    codeBox = CreateFrame("EditBox", "HoTStatWeightsBuildCode", content, "InputBoxTemplate")
+    codeBox:SetHeight(20)
+    codeBox:SetAutoFocus(false)
+    codeBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    codeBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    exportButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    exportButton:SetSize(110, 22)
+    exportButton:SetText("Export")
+    exportButton:SetScript("OnClick", function()
+        codeBox:SetText(exportBuild())
+        codeBox:SetFocus()
+        codeBox:HighlightText()
+    end)
+    importButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    importButton:SetSize(110, 22)
+    importButton:SetText("Import")
+    importButton:SetScript("OnClick", function()
+        if importBuild(codeBox:GetText()) then
+            print("HoT Stat Weights: Build imported.")
+            update()
+            layout()
+        else
+            print("HoT Stat Weights: That isn't a complete build code. Paste the whole HOTSW1 code.")
+        end
+    end)
+
+    minimapCheck = CreateFrame("CheckButton", "HoTStatWeightsMinimapCheck", content, "InterfaceOptionsCheckButtonTemplate")
+    _G[minimapCheck:GetName() .. "Text"]:SetText("Show minimap button")
     minimapCheck:SetScript("OnClick", function(self)
         weights.showMinimapButton = self:GetChecked() and true or false
         if weights.showMinimapButton then minimapButton:Show() else minimapButton:Hide() end
     end)
-    local formula = CreateFrame("Frame", nil, mainPage)
-    formula:SetHeight(132)
-    surface(formula, 0.055, 0.135, 0.14, 0.90)
-    caption(formula, "GameFontNormalLarge", "How Build Score is calculated", 14, 9)
-    caption(formula, "GameFontHighlight", "Build Score = (weighted stats + armor points) × type bonus.", 14, 39)
-    caption(formula, "GameFontHighlight", "Pool share = stat priority / total priority in its own group.", 14, 63)
-    local example = caption(formula, "GameFontHighlight", "", 14, 89)
-    example:SetJustifyH("LEFT")
-    local secondaryPage = CreateFrame("Frame", nil, window)
-    secondaryPage:SetAllPoints()
-    local armorPage = CreateFrame("Frame", nil, window)
-    armorPage:SetAllPoints()
-    local function priorityRow(row, name)
-        row.name = caption(row, "GameFontHighlight", "", 12, 4)
-        fontSize(row.name, 20)
-        row.name:SetWidth(math.max(1, row:GetWidth()-82))
-        row.name:SetJustifyH("LEFT")
-        row.value = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        row.value:SetPoint("TOPRIGHT", -12, -4)
-        fontSize(row.value, 20)
-        local slider = CreateFrame("Slider", name, row)
-        slider:SetOrientation("HORIZONTAL")
-        slider:SetPoint("TOPLEFT", 12, -25)
-        slider:SetSize(math.max(1, row:GetWidth()-24), 24)
-        slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-        local thumb = slider:GetThumbTexture()
-        thumb:SetDrawLayer("OVERLAY")
-        thumb:SetSize(10, 19)
-        thumb:SetVertexColor(1, 0.84, 0.49)
-        local rail = slider:CreateTexture(nil, "BACKGROUND")
-        rail:SetTexture(0.40, 0.53, 0.54, 1)
-        rail:SetHeight(10)
-        rail:SetPoint("LEFT", 4, 0)
-        rail:SetPoint("RIGHT", -4, 0)
-        local groove = slider:CreateTexture(nil, "BORDER")
-        groove:SetTexture(0.14, 0.22, 0.24, 1)
-        groove:SetPoint("TOPLEFT", rail, "TOPLEFT", 1, -1)
-        groove:SetPoint("BOTTOMRIGHT", rail, "BOTTOMRIGHT", -1, 1)
-        row.fill = slider:CreateTexture(nil, "ARTWORK")
-        row.fill:SetTexture(0.12, 0.79, 0.72, 1)
-        row.fill:SetPoint("LEFT", groove, "LEFT")
-        row.fill:SetHeight(8)
-        slider:SetMinMaxValues(0, 10)
-        slider:SetValueStep(1)
-        return slider
-    end
-    local function armorPanel(y, height)
-        local panel = CreateFrame("Frame", nil, armorPage)
-        panel:SetPoint("TOPLEFT", 25, -y)
-        panel:SetPoint("TOPRIGHT", -29, -y)
-        panel:SetHeight(height)
-        surface(panel, 0.080, 0.145, 0.15, 0.96)
-        return panel
-    end
-    local typePanel = armorPanel(166, 100)
-    fontSize(caption(typePanel, "GameFontHighlight", "Preferred armor type", 12, 4), 20)
-    local choices = {}
-    local function selectType(choice)
-        weights.armorType = choice
-        for kind, button in pairs(choices) do
-            local active = kind == choice
-            button.face:SetTexture(0.08, active and 0.30 or 0.11, active and 0.30 or 0.12, 1)
-            button.mark:SetAlpha(active and 1 or 0)
-        end
-    end
-    for i, kind in ipairs({"Any", "Cloth", "Leather", "Mail", "Plate"}) do
-        local button = CreateFrame("Button", nil, typePanel)
-        button:SetHeight(38)
-        button.face = surface(button, 0.08, 0.11, 0.12, 1)
-        button.mark = button:CreateTexture(nil, "ARTWORK")
-        button.mark:SetTexture(0.91, 0.74, 0.40, 1)
-        button.mark:SetHeight(2)
-        button.mark:SetPoint("BOTTOMLEFT")
-        button.mark:SetPoint("BOTTOMRIGHT")
-        local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        label:SetPoint("CENTER")
-        label:SetText(kind)
-        fontSize(label, 19)
-        button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        button:SetScript("OnClick", function() selectType(kind) end)
-        button.index = i
-        choices[kind] = button
-    end
-    selectType(weights.armorType or "Any")
-    local armorRow = armorPanel(276, 48)
-    local armorSlider = priorityRow(armorRow, "HoTArmorPrioritySlider")
-    armorRow.name:SetText("Armor priority")
-    local explanation = armorPanel(340, 132)
-    caption(explanation, "GameFontNormalLarge", "How armor affects Build Score", 14, 9)
-    caption(explanation, "GameFontHighlight", "Armor points = item Armor × priority / 100.", 14, 39)
-    caption(explanation, "GameFontHighlight", "Matching body armor gains 10% on its final Build Score.", 14, 63)
-    local armorExample = caption(explanation, "GameFontHighlight", "", 14, 89)
-    local function paintArmor()
-        local value = weights.armorPriority
-        armorRow.value:SetFormattedText("%d   |cffd6e5e3/ 10|r", value)
-        armorRow.fill:SetWidth(math.max(1, (armorSlider:GetWidth()-10)*value/10))
-        armorRow.fill:SetAlpha(value > 0 and 1 or 0)
-        armorExample:SetFormattedText("Example: 100 Armor = |cffffd166%d build points|r", value)
-    end
-    armorSlider:SetValue(weights.armorPriority)
-    armorSlider:SetScript("OnValueChanged", function(_, value)
-        weights.armorPriority = math.floor(value + 0.5)
-        paintArmor()
-    end)
-    local tabs = {}
-    local pages = {mainPage, secondaryPage, armorPage}
-    local function selectPage(index)
-        for i, tab in ipairs(tabs) do
-            local active = i == index
-            if active then pages[i]:Show(); tab:Disable() else pages[i]:Hide(); tab:Enable() end
-            tab.face:SetTexture(0.08, active and 0.30 or 0.13, active and 0.30 or 0.14, 1)
-            tab.mark:SetAlpha(active and 1 or 0.15)
-        end
-    end
-    local tabX = 24
-    for i, label in ipairs({"Main Stats", "Secondary Stats", "Armor"}) do
-        local tab = CreateFrame("Button", nil, window)
-        local width = ({118, 155, 83})[i]
-        tab:SetSize(width, 36)
-        tab:SetPoint("TOPLEFT", tabX, -116)
-        tabX = tabX + width + 6
-        tab.face = surface(tab, 0.06, 0.13, 0.14, 1)
-        tab.mark = tab:CreateTexture(nil, "ARTWORK")
-        tab.mark:SetTexture(0.91, 0.74, 0.40, 1)
-        tab.mark:SetHeight(2)
-        tab.mark:SetPoint("BOTTOMLEFT")
-        tab.mark:SetPoint("BOTTOMRIGHT")
-        local title = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        title:SetPoint("CENTER")
-        title:SetText(label)
-        fontSize(title, 19)
-        tab:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        tab:SetScript("OnClick", function() selectPage(i) end)
-        tabs[i] = tab
-    end
-    local function textField(parent, name)
-        local box = CreateFrame("EditBox", name, parent)
-        box:SetAutoFocus(false)
-        box:SetFontObject(GameFontHighlight)
-        local path, _, flags = box:GetFont()
-        box:SetFont(path, 18, flags)
-        box:SetTextInsets(10, 10, 0, 0)
-        box:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Buttons\\WHITE8X8", edgeSize=1})
-        box:SetBackdropColor(0.018, 0.045, 0.05, 1)
-        box:SetBackdropBorderColor(0.39, 0.52, 0.51)
-        box:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(0.91, 0.74, 0.40) end)
-        box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(0.39, 0.52, 0.51) end)
-        return box
-    end
-    local search = textField(secondaryPage, "HoTStatWeightsSearchBox")
-    search:SetSize(186, 32)
-    search:SetPoint("TOPRIGHT", -27, -118)
-    local placeholder = search:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    placeholder:SetPoint("LEFT", 10, 0)
-    fontSize(placeholder, 18)
-    placeholder:SetText("Search stats")
-    search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+end
 
-    local help = CreateFrame("Frame", nil, secondaryPage)
-    help:SetPoint("BOTTOMLEFT", 24, 18)
-    help:SetPoint("BOTTOMRIGHT", -36, 18)
-    help:SetHeight(100)
-    surface(help, 0.055, 0.135, 0.14, 0.90)
-    caption(help, "GameFontNormal", "Discovering secondary stats", 12, 6)
-    local instructions = caption(help, "GameFontHighlight", "Hover over gear with a roll range to discover new secondary stats.\nSet a stat's priority above 0 to include it in your Build Score.", 12, 33)
-    instructions:SetPoint("BOTTOMRIGHT", help, "BOTTOMRIGHT", -12, 5)
-    instructions:SetWordWrap(true)
-    instructions:SetJustifyV("TOP")
-    instructions:SetJustifyH("LEFT")
+panel:SetScript("OnShow", function()
+    if not weights then return end
+    if not built then build() end
+    update()
+    layout()
+end)
 
-    local listBottom = 18 + help:GetHeight() + 10
-    local list = CreateFrame("Frame", nil, secondaryPage)
-    list:SetPoint("TOPLEFT", 24, -166)
-    list:SetPoint("BOTTOMRIGHT", -58, listBottom)
-    list:EnableMouseWheel(true)
-    local bar = CreateFrame("Slider", "HoTStatWeightsListBar", secondaryPage, "UIPanelScrollBarTemplate")
-    bar:SetPoint("TOPRIGHT", -26, -183)
-    bar:SetWidth(16)
-    bar:SetPoint("BOTTOMRIGHT", -26, listBottom + 18)
-    bar:SetValueStep(1)
-    -- The template's OnValueChanged scrolls the bar's parent as if it were a ScrollFrame, which it isn't here.
-    -- Replace it before the first layout; the list is redrawn by refresh (set below).
-    bar:SetScript("OnValueChanged", nil)
-    local empty = caption(list, "GameFontDisable", "No matching stats", 5, 8)
-    local rows, results = {}, {}
-    local visible = 7
-    local updating = false
-    local function refresh()
-        updating = true
-        local totals = weightTotals()
-        local main, secondary
-        for _, stat in ipairs(stats) do
-            if weights[stat] > 0 then
-                if pool[stat] == "main" and (not main or weights[stat] > weights[main]) then
-                    main = stat
-                elseif pool[stat] == "secondary" and weights.confirmed[stat]
-                    and (not secondary or weights[stat] > weights[secondary]) then
-                    secondary = stat
-                end
-            end
-        end
-        local terms, points = {}, 0
-        if main then
-            terms[#terms + 1] = "40 " .. main
-            points = 40 * weights[main] / totals.main
-        end
-        if secondary then
-            terms[#terms + 1] = "20 " .. (titles[secondary] or secondary)
-            points = points + 20 * weights[secondary] / totals.secondary
-        end
-        if #terms > 0 then
-            example:SetFormattedText("Example: %s = |cffffd166%.1f points|r", table.concat(terms, " + "), points)
-        else
-            example:SetText("Set a priority above 0 to see an example.")
-        end
-        local offset = math.floor(bar:GetValue() + 0.5)
-        for i, row in ipairs(rows) do
-            local stat
-            if i <= primaryCount then stat = stats[i]
-            elseif i <= primaryCount + visible then stat = results[offset + i - primaryCount] end
-            row.stat = stat
-            if stat then
-                local value = weights[stat]
-                local total = totals[pool[stat]]
-                row.name:SetText(titles[stat] or stat)
-                row.value:SetFormattedText("%d   |cffd6e5e3%.1f%%|r", value, total > 0 and value * 100 / total or 0)
-                row.slider:SetValue(value)
-                row.fill:SetWidth(math.max(1, (row.slider:GetWidth()-10) * value / 10))
-                row.fill:SetAlpha(value > 0 and 1 or 0)
-                row:Show()
-            else
-                row:Hide()
-            end
-        end
-        updating = false
+-- A newly discovered secondary stat appears straight away if the panel is open.
+refreshCatalog = function()
+    if built and panel:IsVisible() then
+        update()
+        layout()
     end
-    local function scroll(_, delta)
-        bar:SetValue(bar:GetValue() - delta * 2)
-    end
-    list:SetScript("OnMouseWheel", scroll)
-    local function createRow(i)
-        local main = i <= primaryCount
-        local row = CreateFrame("Frame", nil, main and mainPage or list)
-        row:SetSize(main and 466 or 430, 48)
-        row:SetPoint("TOPLEFT", main and 25 or 3, main and (-166 - (i-1)*60) or (-(i-primaryCount-1)*54))
-        surface(row, 0.080, 0.145, 0.15, i%2 == 0 and 0.98 or 0.93)
-        local slider = priorityRow(row, "HoTBuildWeightSlider" .. i)
-        slider:SetScript("OnValueChanged", function(_, value)
-            if updating or not row.stat then return end
-            weights[row.stat] = math.floor(value + 0.5)
-            refresh()
-        end)
-        if not main then
-            slider:EnableMouseWheel(true)
-            slider:SetScript("OnMouseWheel", scroll)
-        end
-        row.slider = slider
-        rows[i] = row
-    end
-    local function resizeLayout()
-        local w, h = window:GetWidth(), window:GetHeight()
-        layoutGrain(w, h)
-        local choiceWidth = (w-54-24-4*6)/5
-        for _, button in pairs(choices) do
-            button:SetWidth(choiceWidth)
-            button:SetPoint("TOPLEFT", 12+(button.index-1)*(choiceWidth+6), -44)
-        end
-        armorRow.name:SetWidth(w-179)
-        armorSlider:SetWidth(w-78)
-        paintArmor()
-        local mainSpacing = math.min(68, (h - 406) / (primaryCount - 1))
-        formula:SetPoint("TOPLEFT", 25, -(166 + (primaryCount-1)*mainSpacing + 60))
-        formula:SetWidth(w-50)
-        example:SetWidth(w-80)
-        visible = math.max(1, math.floor((h - 166 - listBottom) / 54))
-        for i = #rows + 1, primaryCount + visible do createRow(i) end
-        for i, row in ipairs(rows) do
-            local main = i <= primaryCount
-            row:SetWidth(w - (main and 54 or 90))
-            row.slider:SetWidth(row:GetWidth()-24)
-            row.name:SetWidth(row:GetWidth()-125)
-            if main then
-                row:SetPoint("TOPLEFT", 25, -166 - (i-1)*mainSpacing)
-            end
-        end
-        local limit = math.max(0, #results-visible)
-        bar:SetMinMaxValues(0, limit)
-        bar:SetValue(math.min(limit, bar:GetValue()))
-        if limit > 0 then bar:Show() else bar:Hide() end
-        refresh()
-    end
-    local grip = CreateFrame("Button", nil, window)
-    grip:SetSize(24, 24)
-    grip:SetPoint("BOTTOMRIGHT", -4, 4)
-    grip:SetFrameLevel(window:GetFrameLevel()+5)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    local function finishResize()
-        if not grip.sizing then return end
-        window:StopMovingOrSizing()
-        grip.sizing = nil
-        weights.windowSize = {width = math.floor(window:GetWidth()+0.5), height = math.floor(window:GetHeight()+0.5)}
-    end
-    grip:SetScript("OnMouseDown", function(_, button)
-        if button == "LeftButton" then
-            grip.sizing = true
-            window:StartSizing("BOTTOMRIGHT")
-        end
-    end)
-    grip:SetScript("OnMouseUp", finishResize)
-    window:SetScript("OnHide", finishResize)
-    window:SetScript("OnSizeChanged", resizeLayout)
-    resizeLayout()
-    local function filter()
-        local query = search:GetText():lower()
-        if query == "" then placeholder:Show() else placeholder:Hide() end
-        results = {}
-        for i = primaryCount + 1, #stats do
-            local stat = stats[i]
-            if weights.confirmed[stat] and (titles[stat] or stat):lower():find(query, 1, true) then
-                results[#results+1] = stat
-            end
-        end
-        table.sort(results, function(a,b)
-            local left, right = titles[a] or a, titles[b] or b
-            if left == right then return a < b end
-            return left:lower() < right:lower()
-        end)
-        bar:SetMinMaxValues(0, math.max(0, #results-visible))
-        bar:SetValue(0)
-        if #results > visible then bar:Show() else bar:Hide() end
-        empty:SetText(query == "" and "No secondary stats discovered yet." or "No matching stats")
-        if #results == 0 then empty:Show() else empty:Hide() end
-        refresh()
-    end
-    bar:SetScript("OnValueChanged", refresh)
-    local share = CreateFrame("Frame", nil, mainPage)
-    share:SetFrameLevel(window:GetFrameLevel()+15)
-    share:SetSize(550, 178)
-    share:SetPoint("CENTER")
-    share:EnableMouse(true)
-    share:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize=14, insets={left=3,right=3,top=3,bottom=3}})
-    share:SetBackdropColor(0.025, 0.075, 0.08, 1)
-    share:SetBackdropBorderColor(0.82, 0.65, 0.36)
-    local shareTitle = caption(share, "GameFontNormalLarge", "", 16, 14)
-    local shareHint = caption(share, "GameFontHighlight", "", 16, 47)
-    local codeBox = textField(share, "HoTStatWeightsBuildCodeBox")
-    codeBox:SetHeight(38)
-    codeBox:SetPoint("TOPLEFT", 16, -80)
-    codeBox:SetPoint("TOPRIGHT", -16, -80)
-    codeBox:SetScript("OnEscapePressed", function() share:Hide() end)
-    share:SetScript("OnHide", function(self) codeBox:ClearFocus(); self:Hide() end)
-    local function shareButton(parent, text, callback)
-        local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-        b:SetSize(116, 30)
-        b:SetText(text)
-        b:SetScript("OnClick", callback)
-        return b
-    end
-    local dismiss = shareButton(share, "Close", function() share:Hide() end)
-    dismiss:SetPoint("BOTTOMRIGHT", -14, 14)
-    local apply = shareButton(share, "Apply build", function()
-        if not importBuild(codeBox:GetText()) then
-            shareHint:SetText("Invalid or incomplete code. Paste the full HOTSW1 code.")
-            return
-        end
-        selectType(weights.armorType)
-        armorSlider:SetValue(weights.armorPriority)
-        paintArmor()
-        filter()
-        share:Hide()
-        print("HoT Stat Weights: Build imported.")
-    end)
-    apply:SetPoint("RIGHT", dismiss, "LEFT", -8, 0)
-    local function openShare(importing)
-        share:Show()
-        shareTitle:SetText(importing and "Import build" or "Export build")
-        shareHint:SetText(importing and "Paste a code to replace this character's build weights." or "Press Ctrl+C to copy your build code.")
-        if importing then apply:Show() else apply:Hide() end
-        codeBox:SetText(importing and "" or exportBuild())
-        codeBox:SetFocus()
-        codeBox:SetCursorPosition(0)
-        codeBox:HighlightText()
-    end
-    share:Hide()
-    local importButton = shareButton(mainPage, "Import build", function() openShare(true) end)
-    importButton:SetPoint("BOTTOMRIGHT", -35, 12)
-    local exportButton = shareButton(mainPage, "Export build", function() openShare(false) end)
-    exportButton:SetPoint("RIGHT", importButton, "LEFT", -8, 0)
-    search:SetScript("OnTextChanged", filter)
-    selectPage(1)
-    window:SetScript("OnShow", filter)
-    refreshCatalog = filter
-    filter()
-    window:Show()
 end
 
 SLASH_HOTBUILDWEIGHTS1 = "/hotsw"
@@ -1004,7 +731,8 @@ local function displayRolls(tip, rolls)
             count = count + 1
         end
         local label = roll.label:lower():find("damage per second", 1, true) and "DPS" or roll.label
-        addRollRow(tip, label, string.format("%g   ", roll.high), percent, 1, 1, 1)
+        -- the stat's whole roll range (it was only the maximum), so a low roll reads clearly
+        addRollRow(tip, label, string.format("%g-%g   ", roll.low, roll.high), percent, 1, 1, 1)
     end
     tip:AddLine(" ")
     addRollRow(tip, "Overall Roll", "", count > 0 and total / count or nil, 1, 0.82, 0.35)
@@ -1053,7 +781,7 @@ local function captureRolls(tip)
                 end
             end
         end
-        if changed and window and window:IsShown() then refreshCatalog() end
+        if changed then refreshCatalog() end
     end
     displayRolls(tip, rolls)
     return true
