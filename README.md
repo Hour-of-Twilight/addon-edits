@@ -69,7 +69,7 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **CompactRaidFrame** — Compact raid unit frames
 - **Grid** — Compact party/raid frame grid (ships its own Ace2 libraries)
 - **Healium** — Party/raid frames with click-to-heal spell buttons
-- **HoT_StatWeights** — Roll quality of each stat in item tooltips, and a Build Score from your stat priorities (`/hotsw`)
+- **HoT_StatWeights** — Version 1.0. Item roll ratings, build profiles and bag upgrade arrows. Open **Options → AddOns → HoT Stat Weights**.
 - **HoT_UIBridge** — Custom bridge addon for Hour of Twilight server-specific APIs
 - **Peggle** — Peggle minigame
 - **pw_unitframes** — Alternative unit frame addon
