@@ -1,0 +1,5 @@
+## Interface: 30300
+## Title: HoT Stat Weights
+## Notes: Shows stat roll positions and the overall roll from live item tooltips.
+## SavedVariablesPerCharacter: HoTBuildWeights
+HoT_StatWeights.lua

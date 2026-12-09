@@ -1,0 +1,915 @@
+local stats = {"Intellect", "Strength", "Agility", "Spirit", "Stamina", "Haste", "Crit", "Spell Power", "Hit",
+    "Spell Damage", "Spell Penetration", "Mana per 5", "Life Leech"}
+local secondaryTokens = {
+    Haste = "ITEM_MOD_HASTE_RATING_SHORT", Crit = "ITEM_MOD_CRIT_RATING_SHORT",
+    ["Spell Power"] = "ITEM_MOD_SPELL_POWER_SHORT", Hit = "ITEM_MOD_HIT_RATING_SHORT",
+    ["Spell Damage"] = "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT",
+    ["Spell Penetration"] = "ITEM_MOD_SPELL_PENETRATION_SHORT",
+    ["Mana per 5"] = "ITEM_MOD_MANA_REGENERATION_SHORT",
+    ["Life Leech"] = "ITEM_MOD_LIFE_LEECH_RATING_SHORT",
+}
+local weights, refreshCatalog, readAltRanges
+local minimapButton
+local primaryCount = 5
+local pool = {}
+local known, statByToken, titles = {}, {}, {}
+for i, stat in ipairs(stats) do
+    pool[stat] = i <= primaryCount and "main" or "secondary"
+    known[stat] = true
+    statByToken[secondaryTokens[stat] or ("ITEM_MOD_" .. stat:upper() .. "_SHORT")] = stat
+end
+local aliases = {
+    ["spell power"] = "Spell Power",
+    ["spell damage"] = "Spell Damage", ["bonus damage"] = "Spell Damage",
+    ["spell penetration"] = "Spell Penetration", ["mana per 5 sec"] = "Mana per 5",
+    ["mana per 5"] = "Mana per 5", ["life leech rating"] = "Life Leech",
+    ["health leech rating"] = "Life Leech", ["life leech"] = "Life Leech",
+    ["restores mana per 5 sec"] = "Mana per 5", ["haste rating"] = "Haste",
+    ["critical strike rating"] = "Crit", ["hit rating"] = "Hit",
+    ["% increased armor"] = "Armor%",
+}
+
+local function registerStat(token)
+    if statByToken[token] then return statByToken[token] end
+    local raw = token:match("^ITEM_MOD_(.+)_SHORT$")
+    if not raw and not token:match("^RESISTANCE%d+_NAME$") then return end
+    local title = _G[token]
+    if type(title) ~= "string" then title = (raw or token):gsub("_", " "):lower() end
+    local stat = aliases[title:lower()] or token
+    statByToken[token] = stat
+    if not known[stat] then
+        known[stat] = true
+        pool[stat] = "secondary"
+        titles[stat] = title
+        stats[#stats + 1] = stat
+        weights[stat] = tonumber(weights[stat]) or 0
+    end
+    return stat
+end
+
+local function weightTotals()
+    local total = {main = 0, secondary = 0}
+    for _, stat in ipairs(stats) do
+        local group = pool[stat]
+        if group == "main" or weights.confirmed[stat] then
+            total[group] = total[group] + weights[stat]
+        end
+    end
+    return total
+end
+
+local armorTypes = {Any=true, Cloth=true, Leather=true, Mail=true, Plate=true}
+
+local function buildChecksum(text)
+    local sum = 0
+    for i = 1, #text do sum = (sum * 31 + text:byte(i)) % 65521 end
+    return string.format("%04X", sum)
+end
+
+local function encodeKey(key)
+    return (key:gsub("[^%w_:%- ]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+
+local function exportBuild()
+    local entries = {}
+    for _, stat in ipairs(stats) do
+        if weights[stat] > 0 and (pool[stat] == "main" or weights.confirmed[stat]) then
+            entries[#entries+1] = encodeKey(stat) .. "=" .. weights[stat]
+        end
+    end
+    table.sort(entries)
+    local body = table.concat({"HOTSW1", weights.armorType or "Any", weights.armorPriority,
+        table.concat(entries, ";")}, "/")
+    return body .. "#" .. buildChecksum(body)
+end
+
+local function importBuild(code)
+    local body, check = code:match("^%s*(HOTSW1/[^#]*)#(%x%x%x%x)%s*$")
+    if not body or buildChecksum(body) ~= check:upper() then return false end
+    local armor, priority, entries = body:match("^HOTSW1/(%a+)/(%d+)/([^/]*)$")
+    priority = tonumber(priority)
+    if not armorTypes[armor] or not priority or priority > 10 then return false end
+    local incoming = {}
+    if entries ~= "" then
+        for field in (entries .. ";"):gmatch("(.-);") do
+            local raw, value = field:match("^(.+)=(%d+)$")
+            value = tonumber(value)
+            if not raw or not value or value < 1 or value > 10 then return false end
+            local stat = raw:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex,16)) end)
+            if #stat > 256 or stat:find("[%c|]") or encodeKey(stat) ~= raw or incoming[stat] then return false end
+            if not known[stat] and not (stat:match("^roll:.+") or stat:match("^ITEM_MOD_[A-Z0-9_]+_SHORT$")
+                or stat:match("^RESISTANCE%d+_NAME$")) then return false end
+            incoming[stat] = value
+        end
+    end
+    -- Validate the complete code before changing this character's settings.
+    for _, stat in ipairs(stats) do weights[stat] = 0 end
+    for stat, value in pairs(incoming) do
+        if not known[stat] then
+            known[stat], pool[stat] = true, "secondary"
+            titles[stat] = _G[stat] or stat:gsub("^roll:", ""):gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):gsub("_", " ")
+            stats[#stats+1] = stat
+        end
+        if pool[stat] == "secondary" then weights.confirmed[stat] = titles[stat] or stat end
+        weights[stat] = value
+    end
+    weights.armorType, weights.armorPriority = armor, priority
+    return true
+end
+
+-- Settings: a panel on HoT's Settings > AddOns tab (Interface Options on other clients). Settings apply as
+-- they change: HoT never calls a panel's cancel.
+local panel = CreateFrame("Frame", "HoTStatWeightsPanel", UIParent)
+panel.name = "HoT Stat Weights"
+panel:Hide()
+InterfaceOptions_AddCategory(panel)
+
+local function openSettings()
+    _G.InterfaceOptionsFrame_OpenToCategory(panel) -- HoT opens its Settings window at this panel
+end
+
+local ARMOR_TYPES = {"Any", "Cloth", "Leather", "Mail", "Plate"}
+local built, content, scroll, layout, update
+local mainSliders, secondarySliders, sliderCount = {}, {}, 0
+local headers, cards = {}, {}
+-- HoT's own logo, shipped with the client (the login and character screens use it); transparent background
+local LOGO = "Interface\\Logo\\fulllogo transparent_512"
+local GOLD, TEAL_FILL = {1, 0.85, 0.56}, {0.12, 0.79, 0.72}
+local logo, title
+local intro, noSecondary, armorDrop, armorSlider, codeBox, exportButton, importButton, codeHint, minimapCheck
+
+local function newSlider(onChange)
+    sliderCount = sliderCount + 1
+    local name = "HoTStatWeightsSlider" .. sliderCount
+    local slider = CreateFrame("Slider", name, content, "OptionsSliderTemplate")
+    slider:SetMinMaxValues(0, 10)
+    slider:SetValueStep(1)
+    _G[name .. "Low"]:SetText("0")
+    _G[name .. "High"]:SetText("10")
+    slider.label = _G[name .. "Text"]
+    local thumb = slider:GetThumbTexture()
+    if thumb then thumb:SetVertexColor(1, 0.84, 0.49) end
+    slider.fill = slider:CreateTexture(nil, "ARTWORK")
+    slider.fill:SetTexture(TEAL_FILL[1], TEAL_FILL[2], TEAL_FILL[3], 0.85)
+    slider.fill:SetHeight(4)
+    slider.fill:SetPoint("LEFT", slider, "LEFT", 7, 0)
+    slider:SetScript("OnValueChanged", function(self, value)
+        if self.updating then return end
+        onChange(self, math.floor(value + 0.5))
+    end)
+    return slider
+end
+
+local function paintFill(slider)
+    local value = slider:GetValue() or 0
+    slider.fill:SetWidth(math.max(1, (slider:GetWidth() - 14) * value / 10))
+    if value > 0 then slider.fill:Show() else slider.fill:Hide() end
+end
+
+local function statSlider(list)
+    local slider = newSlider(function(self, value)
+        if not self.stat then return end
+        weights[self.stat] = value
+        update()
+    end)
+    list[#list + 1] = slider
+    return slider
+end
+
+-- Secondary stats the player has discovered on gear, sorted by name.
+local function secondaryStats()
+    local list = {}
+    for i = primaryCount + 1, #stats do
+        if weights.confirmed[stats[i]] then list[#list + 1] = stats[i] end
+    end
+    table.sort(list, function(a, b)
+        local left, right = (titles[a] or a):lower(), (titles[b] or b):lower()
+        if left == right then return a < b end
+        return left < right
+    end)
+    return list
+end
+
+update = function()
+    local totals = weightTotals()
+    local function show(slider, stat)
+        local value = weights[stat]
+        local total = totals[pool[stat]]
+        slider.stat = stat
+        slider.updating = true
+        slider:SetValue(value)
+        slider.updating = nil
+        slider.label:SetFormattedText("%s  |cffffd166%d|r  |cff8fb3b0%.0f%%|r", titles[stat] or stat, value,
+            total > 0 and value * 100 / total or 0)
+        slider:Show()
+        paintFill(slider)
+    end
+    for i = 1, primaryCount do show(mainSliders[i], stats[i]) end
+    local secondary = secondaryStats()
+    for i, stat in ipairs(secondary) do show(secondarySliders[i] or statSlider(secondarySliders), stat) end
+    for i = #secondary + 1, #secondarySliders do
+        secondarySliders[i].stat = nil
+        secondarySliders[i]:Hide()
+    end
+    if #secondary == 0 then noSecondary:Show() else noSecondary:Hide() end
+    armorSlider.updating = true
+    armorSlider:SetValue(weights.armorPriority)
+    armorSlider.updating = nil
+    armorSlider.label:SetFormattedText("Armor priority  |cffffd166%d|r  |cff8fb3b0100 Armor = %d points|r",
+        weights.armorPriority, weights.armorPriority)
+    paintFill(armorSlider)
+    UIDropDownMenu_SetSelectedValue(armorDrop, weights.armorType or "Any")
+    UIDropDownMenu_SetText(armorDrop, weights.armorType or "Any")
+    minimapCheck:SetChecked(weights.showMinimapButton)
+end
+
+-- Places everything top to bottom for the current width (two columns of sliders).
+layout = function()
+    local width = scroll:GetWidth()
+    if not width or width <= 0 then
+        -- not sized yet (the Settings window lays the panel out after showing it): try again next frame
+        scroll:SetScript("OnUpdate", function(self)
+            self:SetScript("OnUpdate", nil)
+            if self:GetWidth() > 0 then layout() end
+        end)
+        return
+    end
+    content:SetWidth(width)
+    -- HoT's Settings window re-parents the panel, which resets frame levels: keep the cards under the controls
+    local base = content:GetFrameLevel()
+    for _, card in ipairs(cards) do card:SetFrameLevel(base + 1) end
+    for _, control in ipairs({armorDrop, armorSlider, codeBox, exportButton, importButton, minimapCheck}) do
+        control:SetFrameLevel(base + 3)
+    end
+    for _, list in ipairs({mainSliders, secondarySliders}) do
+        for _, slider in ipairs(list) do slider:SetFrameLevel(base + 3) end
+    end
+    local column = (width - 72) / 2
+    intro:SetWidth(math.min(width - 60, 560))
+    local y = -(4 + logo:GetHeight() + 2 + title:GetHeight() + 8 + intro:GetHeight() + 18)
+    local top
+    local function beginCard(index)
+        top = y
+        headers[index]:ClearAllPoints()
+        headers[index]:SetPoint("TOPLEFT", content, "TOPLEFT", 20, y - 12)
+        y = y - 40
+    end
+    local function endCard(index)
+        cards[index]:ClearAllPoints()
+        cards[index]:SetPoint("TOPLEFT", content, "TOPLEFT", 6, top)
+        cards[index]:SetPoint("TOPRIGHT", content, "TOPRIGHT", -6, top)
+        cards[index]:SetHeight(top - y + 4)
+        y = y - 16
+    end
+    local function sliders(list)
+        local shown = 0
+        for _, slider in ipairs(list) do
+            if slider:IsShown() then
+                local col, row = shown % 2, math.floor(shown / 2)
+                slider:ClearAllPoints()
+                slider:SetPoint("TOPLEFT", content, "TOPLEFT", 26 + col * (column + 20), y - 14 - row * 48)
+                slider:SetWidth(column - 12)
+                paintFill(slider)
+                shown = shown + 1
+            end
+        end
+        y = y - math.ceil(shown / 2) * 48
+    end
+    beginCard(1)
+    sliders(mainSliders)
+    endCard(1)
+    beginCard(2)
+    if noSecondary:IsShown() then
+        noSecondary:ClearAllPoints()
+        noSecondary:SetPoint("TOPLEFT", content, "TOPLEFT", 26, y)
+        noSecondary:SetWidth(width - 52)
+        y = y - noSecondary:GetHeight() - 12
+    end
+    sliders(secondarySliders)
+    endCard(2)
+    beginCard(3)
+    armorDrop:ClearAllPoints()
+    armorDrop:SetPoint("TOPLEFT", content, "TOPLEFT", 8, y - 4)
+    armorSlider:ClearAllPoints()
+    armorSlider:SetPoint("TOPLEFT", content, "TOPLEFT", 26 + column + 20, y - 14)
+    armorSlider:SetWidth(column - 12)
+    paintFill(armorSlider)
+    y = y - 48
+    endCard(3)
+    beginCard(4)
+    codeHint:ClearAllPoints()
+    codeHint:SetPoint("TOPLEFT", content, "TOPLEFT", 26, y)
+    codeHint:SetWidth(width - 52)
+    y = y - codeHint:GetHeight() - 8
+    codeBox:ClearAllPoints()
+    codeBox:SetPoint("TOPLEFT", content, "TOPLEFT", 32, y)
+    codeBox:SetPoint("RIGHT", content, "RIGHT", -26, 0)
+    y = y - 28
+    exportButton:ClearAllPoints()
+    exportButton:SetPoint("TOPLEFT", content, "TOPLEFT", 26, y)
+    importButton:ClearAllPoints()
+    importButton:SetPoint("LEFT", exportButton, "RIGHT", 8, 0)
+    y = y - 34
+    minimapCheck:ClearAllPoints()
+    minimapCheck:SetPoint("TOPLEFT", content, "TOPLEFT", 22, y)
+    y = y - 30
+    endCard(4)
+    content:SetHeight(-y)
+end
+
+local function build()
+    built = true
+    scroll = CreateFrame("ScrollFrame", "HoTStatWeightsPanelScroll", panel, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -8)
+    scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 8)
+    content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(1, 1)
+    scroll:SetScrollChild(content)
+    scroll:SetScript("OnSizeChanged", function() layout() end)
+
+    logo = content:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture(LOGO)
+    logo:SetTexCoord(0, 1, 0.125, 0.875) -- the art fills rows 32-224 of the 512x256 image
+    logo:SetSize(256, 96)
+    logo:SetPoint("TOP", content, "TOP", 0, -4)
+    title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOP", logo, "BOTTOM", 0, -2)
+    title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    title:SetText("Stat Weights")
+    intro = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    intro:SetPoint("TOP", title, "BOTTOM", 0, -8)
+    intro:SetJustifyH("CENTER")
+    intro:SetTextColor(0.84, 0.9, 0.89)
+    intro:SetText("Set how much each stat matters to your build: 0 is off, 1 to 10 is its priority. Main and "
+        .. "secondary stats each share 100% between their stats. Item tooltips show how well each stat rolled, and "
+        .. "a Build Score: (weighted stats + armor points), plus 10% when the armor type matches.")
+
+    for index, text in ipairs({"Main Stats", "Secondary Stats", "Armor", "Build Code"}) do
+        -- a dark teal card with a gold border behind each section (the look of the original window)
+        local card = CreateFrame("Frame", nil, content)
+        card:SetFrameLevel(content:GetFrameLevel())
+        card:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 14, insets = {left = 3, right = 3, top = 3, bottom = 3}})
+        card:SetBackdropColor(0.025, 0.067, 0.072, 0.92)
+        card:SetBackdropBorderColor(0.82, 0.65, 0.36)
+        cards[index] = card
+        -- drawn on its card, so it's always above the card's background
+        headers[index] = card:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        headers[index]:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        headers[index]:SetText(text)
+    end
+    for i = 1, primaryCount do statSlider(mainSliders) end
+    noSecondary = cards[2]:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    noSecondary:SetJustifyH("LEFT")
+    noSecondary:SetText("None discovered yet. Hover gear with rolled secondary stats to add them here.")
+
+    armorDrop = CreateFrame("Frame", "HoTStatWeightsArmorType", content, "UIDropDownMenuTemplate")
+    UIDropDownMenu_SetWidth(armorDrop, 140)
+    UIDropDownMenu_Initialize(armorDrop, function()
+        for _, kind in ipairs(ARMOR_TYPES) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text, info.value = kind, kind
+            info.checked = (weights.armorType or "Any") == kind
+            info.func = function()
+                weights.armorType = kind
+                update()
+            end
+            UIDropDownMenu_AddButton(info)
+        end
+    end)
+    armorSlider = newSlider(function(_, value)
+        weights.armorPriority = value
+        update()
+    end)
+
+    codeHint = cards[4]:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    codeHint:SetJustifyH("LEFT")
+    codeHint:SetText("Export puts this character's build in the box to copy (Ctrl+C). To use someone's build, "
+        .. "paste their code and press Import.")
+    codeBox = CreateFrame("EditBox", "HoTStatWeightsBuildCode", content, "InputBoxTemplate")
+    codeBox:SetHeight(20)
+    codeBox:SetAutoFocus(false)
+    codeBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    codeBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    exportButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    exportButton:SetSize(110, 22)
+    exportButton:SetText("Export")
+    exportButton:SetScript("OnClick", function()
+        codeBox:SetText(exportBuild())
+        codeBox:SetFocus()
+        codeBox:HighlightText()
+    end)
+    importButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    importButton:SetSize(110, 22)
+    importButton:SetText("Import")
+    importButton:SetScript("OnClick", function()
+        if importBuild(codeBox:GetText()) then
+            print("HoT Stat Weights: Build imported.")
+            update()
+            layout()
+        else
+            print("HoT Stat Weights: That isn't a complete build code. Paste the whole HOTSW1 code.")
+        end
+    end)
+
+    minimapCheck = CreateFrame("CheckButton", "HoTStatWeightsMinimapCheck", content, "InterfaceOptionsCheckButtonTemplate")
+    _G[minimapCheck:GetName() .. "Text"]:SetText("Show minimap button")
+    minimapCheck:SetScript("OnClick", function(self)
+        weights.showMinimapButton = self:GetChecked() and true or false
+        if weights.showMinimapButton then minimapButton:Show() else minimapButton:Hide() end
+    end)
+end
+
+panel:SetScript("OnShow", function()
+    if not weights then return end
+    if not built then build() end
+    update()
+    layout()
+end)
+
+-- A newly discovered secondary stat appears straight away if the panel is open.
+refreshCatalog = function()
+    if built and panel:IsVisible() then
+        update()
+        layout()
+    end
+end
+
+SLASH_HOTBUILDWEIGHTS1 = "/hotsw"
+SlashCmdList.HOTBUILDWEIGHTS = openSettings
+
+local login = CreateFrame("Frame")
+login:RegisterEvent("PLAYER_LOGIN")
+login:SetScript("OnEvent", function()
+    HoTBuildWeights = HoTBuildWeights or {}
+    weights = HoTBuildWeights
+    if weights.Stamina == nil then weights.Stamina = weights.ITEM_MOD_STAMINA_SHORT end
+    weights.ITEM_MOD_STAMINA_SHORT = nil
+    weights.confirmed = weights.confirmed or {}
+    local duplicates = {}
+    for stat, label in pairs(weights.confirmed) do
+        if stat ~= "Spell Power" and (stat == "roll:spell power" or
+            (type(label) == "string" and label:lower():match("^%s*spell power%s*$"))) then
+            duplicates[#duplicates + 1] = stat
+        end
+    end
+    for _, stat in ipairs(duplicates) do
+        weights["Spell Power"] = math.max(tonumber(weights["Spell Power"]) or 0, tonumber(weights[stat]) or 0)
+        weights.confirmed["Spell Power"] = "Spell Power"
+        weights[stat], weights.confirmed[stat] = nil, nil
+    end
+    for stat, label in pairs(weights.confirmed) do
+        if not known[stat] then
+            known[stat], pool[stat], titles[stat] = true, "secondary", label
+            stats[#stats + 1] = stat
+        end
+    end
+    for _, stat in ipairs(stats) do
+        local value = tonumber(weights[stat]) or 0
+        if weights.scale ~= 10 and value > 0 then value = math.max(1, value / 10) end
+        weights[stat] = math.max(0, math.min(10, math.floor(value + 0.5)))
+    end
+    weights.scale = 10
+    weights.armorPriority = math.max(0, math.min(10, math.floor(tonumber(weights.armorPriority) or 0)))
+    if weights.showMinimapButton == nil then weights.showMinimapButton = true end
+    minimapButton = CreateFrame("Button", "HoTStatWeightsMinimapButton", Minimap)
+    minimapButton:SetSize(32, 32)
+    -- Drag it around the edge of the minimap; the angle is saved per character.
+    local function placeMinimapButton()
+        local angle = math.rad(tonumber(weights.minimapAngle) or 225)
+        local radius = Minimap:GetWidth() / 2 + 5
+        minimapButton:ClearAllPoints()
+        minimapButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+    end
+    placeMinimapButton()
+    minimapButton:RegisterForDrag("LeftButton")
+    minimapButton:SetScript("OnDragStart", function(self)
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local scale = Minimap:GetEffectiveScale()
+            local cx, cy = GetCursorPosition()
+            weights.minimapAngle = math.deg(math.atan2(cy / scale - my, cx / scale - mx)) % 360
+            placeMinimapButton()
+        end)
+    end)
+    minimapButton:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    minimapButton:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+    local icon = minimapButton:CreateTexture(nil, "BACKGROUND")
+    icon:SetTexture("Interface\\Icons\\INV_Misc_PocketWatch_01")
+    icon:SetSize(22, 22)
+    icon:SetPoint("CENTER")
+    local ring = minimapButton:CreateTexture(nil, "OVERLAY")
+    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    ring:SetSize(54, 54)
+    ring:SetPoint("TOPLEFT")
+    minimapButton:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+    minimapButton:SetScript("OnClick", openSettings)
+    minimapButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText("HoT Stat Weights")
+        GameTooltip:AddLine("Click to open settings.", 1, 1, 1)
+        GameTooltip:AddLine("Drag to move around the minimap.", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    minimapButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    if not weights.showMinimapButton then minimapButton:Hide() end
+end)
+
+local slots = {
+    INVTYPE_HEAD=1, INVTYPE_NECK=2, INVTYPE_SHOULDER=3, INVTYPE_BODY=4,
+    INVTYPE_CHEST=5, INVTYPE_ROBE=5, INVTYPE_WAIST=6, INVTYPE_LEGS=7,
+    INVTYPE_FEET=8, INVTYPE_WRIST=9, INVTYPE_HAND=10, INVTYPE_FINGER=11,
+    INVTYPE_TRINKET=13, INVTYPE_CLOAK=15, INVTYPE_WEAPON=16, INVTYPE_2HWEAPON=16,
+    INVTYPE_WEAPONMAINHAND=16, INVTYPE_WEAPONOFFHAND=17, INVTYPE_SHIELD=17,
+    INVTYPE_HOLDABLE=17, INVTYPE_RANGED=18, INVTYPE_RANGEDRIGHT=18,
+    INVTYPE_THROWN=18, INVTYPE_RELIC=18,
+}
+
+local function rollName(label)
+    local name = label:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    return (aliases[name] or name):lower()
+end
+
+-- Roll ranges. HoT adds them to item tooltips only while its "show roll ranges without Alt" setting
+-- (GetItemRollRangesAlwaysShown, cvar itemRollRangesAlwaysShown) is on or Alt is held. Read them from a
+-- hidden tooltip, turning the setting on only while that tooltip is built, so the player's own setting and
+-- HoT's visible tooltips stay as they are.
+local function rangesShown()
+    if GetItemRollRangesAlwaysShown then return GetItemRollRangesAlwaysShown() and true or false end
+    local ok, value = pcall(GetCVar, "itemRollRangesAlwaysShown")
+    return ok and tostring(value) == "1"
+end
+
+local function setRangesShown(on)
+    if SetItemRollRangesAlwaysShown then
+        SetItemRollRangesAlwaysShown(on)
+    else
+        pcall(SetCVar, "itemRollRangesAlwaysShown", on and "1" or "0")
+    end
+end
+
+local scanner
+local function scanRolls(link)
+    scanner = scanner or CreateFrame("GameTooltip", "HoTBuildRollScanner", UIParent, "GameTooltipTemplate")
+    local wasShown = rangesShown()
+    if not wasShown then setRangesShown(true) end
+    scanner:SetOwner(UIParent, "ANCHOR_NONE")
+    scanner:ClearLines()
+    local ok = pcall(scanner.SetHyperlink, scanner, link)
+    if not wasShown then setRangesShown(false) end
+    local rows, readable, rolls = {}, 0, {}
+    if ok then rows, readable, rolls = readAltRanges(scanner) end
+    scanner:Hide()
+    return rows, readable, rolls
+end
+
+local armorSlots = {INVTYPE_HEAD=true, INVTYPE_SHOULDER=true, INVTYPE_CHEST=true, INVTYPE_ROBE=true,
+    INVTYPE_WRIST=true, INVTYPE_HAND=true, INVTYPE_WAIST=true, INVTYPE_LEGS=true, INVTYPE_FEET=true}
+local function score(link, total)
+    local name, _, _, _, _, _, subtype, _, loc = GetItemInfo(link)
+    if not name then return end
+    local values = GetItemStats(link)
+    if not values then return end
+    local sum = 0
+    local spellPower
+    for token, value in pairs(values) do
+        local stat = registerStat(token)
+        if stat and (pool[stat] == "main" or weights.confirmed[stat]) and weights[stat] > 0 and type(value) == "number" then
+            if stat == "Spell Power" then
+                spellPower = math.max(spellPower or 0, value)
+            else
+                sum = sum + weights[stat] * value / total[pool[stat]]
+            end
+        end
+    end
+    for stat in pairs(weights.confirmed) do
+        if (stat:sub(1,5) == "roll:" or (stat == "Spell Power" and not spellPower)) and weights[stat] > 0 then
+            local _, _, rolls = scanRolls(link)
+            for _, roll in ipairs(rolls) do
+                local name = rollName(roll.label)
+                local key = "roll:" .. name
+                if name == "spell power" then
+                    spellPower = spellPower or roll.value
+                elseif weights.confirmed[key] then
+                    sum = sum + weights[key] * roll.value / total.secondary
+                end
+            end
+            break
+        end
+    end
+    if spellPower and weights.confirmed["Spell Power"] and weights["Spell Power"] > 0 then
+        sum = sum + weights["Spell Power"] * spellPower / total.secondary
+    end
+    local armor = values.RESISTANCE0_NAME or values.ITEM_MOD_ARMOR_SHORT or 0
+    sum = sum + armor * weights.armorPriority / 100
+    if armorSlots[loc] and weights.armorType == subtype then return sum * 1.10 end
+    return sum
+end
+
+local function equipped(slot, total)
+    local link = GetInventoryItemLink("player", slot)
+    if link then return score(link, total), link end
+    if not GetInventoryItemID("player", slot) then return 0 end
+end
+
+local function baseline(link, loc, slot, total)
+    local first, firstLink = equipped(slot, total)
+    if first == nil or firstLink == link then return first end
+    if loc == "INVTYPE_FINGER" or loc == "INVTYPE_TRINKET" then
+        local other, otherLink = equipped(slot + 1, total)
+        if other == nil or otherLink == link then return other end
+        return math.min(first, other)
+    end
+    if slot == 16 or slot == 17 then
+        local main = GetInventoryItemLink("player", 16)
+        local mainLoc = main and select(9, GetItemInfo(main))
+        local dual = CanDualWield and CanDualWield()
+        local off, offLink = equipped(17, total)
+        if offLink == link then return off end
+        -- An equipped two-hander plus an off-hand indicates a dual-wield two-hand setup.
+        local twoHandPair = mainLoc == "INVTYPE_2HWEAPON" and offLink
+        if loc == "INVTYPE_2HWEAPON" and not twoHandPair then
+            if off == nil then return end
+            return first + off
+        elseif (loc == "INVTYPE_WEAPON" and dual and mainLoc ~= "INVTYPE_2HWEAPON") or
+                (loc == "INVTYPE_2HWEAPON" and twoHandPair) then
+            if off == nil then return end
+            return math.min(first, off)
+        elseif slot == 17 and mainLoc == "INVTYPE_2HWEAPON" and not offLink then
+            return score(main, total)
+        end
+    end
+    return first
+end
+
+local function addBuildScore(tip, link)
+    if not weights then return end
+    local total = weightTotals()
+    local loc = select(9, GetItemInfo(link))
+    local slot = slots[loc]
+    if not slot then return end
+    local value = score(link, total)
+    if total.main == 0 and total.secondary == 0 and weights.armorPriority == 0 then return end
+    if value == nil then return end
+    local current = baseline(link, loc, slot, total)
+    local text = string.format("%.1f", value)
+    tip.hotBuildPoints = text
+    if current ~= nil and tip ~= ShoppingTooltip1 and tip ~= ShoppingTooltip2 then
+        local difference = value - current
+        local color = difference > 0 and "6de681" or difference < 0 and "ff7777" or "aaaaaa"
+        local change = current > 0 and string.format("%+.1f%%", difference * 100 / current)
+            or string.format("%+.1f pts", difference)
+        text = string.format("%s   |cff%s(%s)|r", text, color, change)
+    end
+    tip:AddDoubleLine("Build Score", text, 1, 0.82, 0.35, 1, 1, 1)
+    tip.hotBuildRow = tip:NumLines()
+end
+
+local frame = CreateFrame("Frame")
+
+readAltRanges = function(tip)
+    local rows = {}
+    local rolls = {}
+    local readable = 0
+    for i = 1, tip:NumLines() do
+        local parts = {}
+        for _, side in ipairs({"Left", "Right"}) do
+            local font = _G[tip:GetName() .. "Text" .. side .. i]
+            local text = font and font:IsShown() and font:GetText()
+            if text then parts[#parts + 1] = text end
+        end
+        local line = table.concat(parts, " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        if line:match("^Stat Weights") or line == "Stat Rolls" then break end
+        if line:find("%S") then readable = readable + 1 end
+        local normalized = line:gsub("–", "-"):gsub("—", "-")
+        local prefix, low, high, suffix = normalized:match("^(.-)%s*[%(%[]%s*([%+%-]?%d+%.?%d*)%%?%s*%-%s*([%+%-]?%d+%.?%d*)%%?%s*[%)%]](.*)$")
+        if prefix then
+            rows[#rows + 1] = line
+            local before, amount, after = prefix:match("^(.-)([%+%-]?%d+%.?%d*)(.*)$")
+            local value = tonumber(amount)
+            low, high = tonumber(low), tonumber(high)
+            local baseValue = value
+            local isDps = prefix:lower():find("damage per second", 1, true)
+            if value then
+                local bonus = suffix:match("^%s*%+%s*(%d+%.?%d*)")
+                if bonus and (isDps or value > high) then
+                    baseValue = tonumber(string.format("%.1f", value - tonumber(bonus)))
+                end
+            end
+            if baseValue and low <= baseValue and baseValue <= high then
+                local label = (before .. after):gsub("^%s*%+?%s*", ""):gsub("%s+$", ""):gsub("%s+", " ")
+                if isDps then label = "DPS" end
+                if label ~= "" then
+                    rolls[#rolls + 1] = {label = label, value = value, baseValue = baseValue, low = low, high = high}
+                end
+            end
+        end
+    end
+    return rows, readable, rolls
+end
+
+local function rollColor(percent)
+    if percent >= 90 then return "ff8000" end
+    if percent >= 70 then return "a335ee" end
+    if percent >= 50 then return "0070dd" end
+    if percent >= 30 then return "1eff00" end
+    if percent >= 15 then return "ffffff" end
+    return "9d9d9d"
+end
+
+local function addRollRow(tip, label, prefix, value, r, g, b)
+    local artifact = ITEM_QUALITY_COLORS[6]
+    if not value then
+        local fixed = prefix ~= "" and (artifact.hex .. prefix .. "|rFixed") or "Fixed"
+        tip:AddDoubleLine(label, fixed, r, g, b, 1, 1, 1)
+        return
+    end
+    local percent = tonumber(string.format("%.0f", value))
+    local color = rollColor(percent)
+    local width, gap = 54, 9
+    tip:AddDoubleLine(label, " ", r, g, b, 1, 1, 1)
+    local row = tip:NumLines()
+    local anchor = _G[tip:GetName() .. "TextRight" .. row]
+    if not anchor then return end
+    tip.hotBars = tip.hotBars or {}
+    local bar = tip.hotBars[row]
+    if not bar then
+        bar = CreateFrame("Frame", nil, tip)
+        bar:SetSize(width, 7)
+        local track = bar:CreateTexture(nil, "BACKGROUND")
+        track:SetTexture(0.06, 0.06, 0.07, 1)
+        track:SetAllPoints()
+        bar.fill = bar:CreateTexture(nil, "ARTWORK")
+        bar.fill:SetPoint("LEFT", 1, 0)
+        bar.fill:SetHeight(5)
+        bar.percent = bar:CreateFontString(nil, "OVERLAY")
+        bar.maximum = bar:CreateFontString(nil, "OVERLAY")
+        bar.maximum:SetPoint("RIGHT", bar, "LEFT", -gap, 0)
+        tip.hotBars[row] = bar
+    end
+    bar:ClearAllPoints()
+    bar.percent:SetFont(anchor:GetFont())
+    bar.maximum:SetFont(anchor:GetFont())
+    bar.maximum:SetTextColor(artifact.r, artifact.g, artifact.b)
+    bar.maximum:SetText(prefix:match("^%S*"))
+    bar.percent:SetText("100%")
+    local column = math.ceil(bar.percent:GetStringWidth())
+    bar:SetPoint("RIGHT", anchor, "RIGHT", -column-gap, 0)
+    bar.percent:SetPoint("RIGHT", anchor, "RIGHT")
+    bar.percent:SetFormattedText("|cff%s%d%%|r", color, percent)
+    -- Let the native tooltip measure an invisible ASCII run. The visible columns are separate regions.
+    bar.anchor = anchor
+    bar.originalAlpha = anchor:GetAlpha()
+    anchor:SetAlpha(0)
+    anchor:SetText("0000")
+    local unit = math.max(1, anchor:GetStringWidth()/4)
+    local needed = math.max(28, bar.maximum:GetStringWidth()) + gap*2 + width + column
+    anchor:SetText(string.rep("0", math.ceil(needed/unit)))
+    bar.fill:SetTexture(tonumber(color:sub(1,2),16)/255, tonumber(color:sub(3,4),16)/255,
+        tonumber(color:sub(5,6),16)/255, 1)
+    if percent > 0 then
+        bar.fill:SetWidth((width-2) * math.min(percent, 100) / 100)
+        bar.fill:Show()
+    else
+        bar.fill:Hide()
+    end
+    bar:Show()
+end
+
+local function displayRolls(tip, rolls)
+    if not rolls or tip.hotRollPositions then return end
+    tip.hotRollPositions = true
+    tip:AddLine(" ")
+    tip:AddLine("Stat Rolls", 0.7, 0.8, 1)
+    local total, count = 0, 0
+    for _, roll in ipairs(rolls) do
+        local percent
+        if roll.high > roll.low then
+            percent = 100 * ((roll.baseValue or roll.value) - roll.low) / (roll.high - roll.low)
+            total = total + percent
+            count = count + 1
+        end
+        local label = roll.label:lower():find("damage per second", 1, true) and "DPS" or roll.label
+        -- the stat's whole roll range (it was only the maximum), so a low roll reads clearly
+        addRollRow(tip, label, string.format("%g-%g   ", roll.low, roll.high), percent, 1, 1, 1)
+    end
+    tip:AddLine(" ")
+    addRollRow(tip, "Overall Roll", "", count > 0 and total / count or nil, 1, 0.82, 0.35)
+end
+
+local function captureRolls(tip)
+    local _, link = tip:GetItem()
+    if not link then return end
+    local _, _, rolls = scanRolls(link)
+    if #rolls == 0 then
+        -- HoT asks the server for an item's roll data the first time it's needed. GetItemStatGroup marks the
+        -- item so HOT_ITEM_STAT_GROUP_UPDATE fires when the data arrives (see the event handler below).
+        if GetItemStatGroup then GetItemStatGroup(link) end
+        return
+    end
+    local loc = select(9, GetItemInfo(link))
+    if weights and slots[loc] then
+        local names = {}
+        for token in pairs(GetItemStats(link) or {}) do
+            local stat = registerStat(token)
+            if stat then
+                names[rollName(titles[stat] or stat)] = stat
+                if type(_G[token]) == "string" then names[rollName(_G[token])] = stat end
+            end
+        end
+        local changed = false
+        for _, roll in ipairs(rolls) do
+            local name = rollName(roll.label)
+            local key = names[name]
+            if roll.high > roll.low and name ~= "armor" and name ~= "dps"
+                and pool[key] ~= "main" and pool[roll.label] ~= "main" then
+                local fallback = "roll:" .. name
+                if name == "spell power" then
+                    key = "Spell Power"
+                elseif weights.confirmed[fallback] or not key then
+                    key = fallback
+                end
+                if not weights.confirmed[key] then
+                    weights.confirmed[key] = titles[key] or (known[key] and key) or roll.label
+                    if not known[key] then
+                        known[key], pool[key], titles[key] = true, "secondary", roll.label
+                        stats[#stats + 1] = key
+                        weights[key] = 0
+                    end
+                    changed = true
+                end
+            end
+        end
+        if changed then refreshCatalog() end
+    end
+    displayRolls(tip, rolls)
+    return true
+end
+
+local function tooltip(tip)
+    if tip.hotRollShown then return end
+    local _, link = tip:GetItem()
+    if not link or select(9, GetItemInfo(link)) == "INVTYPE_TABARD" then return end
+    tip.hotRollShown = true
+    tip.hotAltRead = captureRolls(tip)
+    tip.hotRangeAttempts = 0
+    addBuildScore(tip, link)
+end
+
+-- Roll data can arrive from the server a moment after the first hover: try again a few times.
+local function pollAlt(tip, elapsed)
+    if not tip.hotRollShown or tip.hotAltRead then return end
+    if tip.hotRangeAttempts >= 20 then return end
+    tip.hotAltWait = (tip.hotAltWait or 0) + elapsed
+    if tip.hotAltWait < 0.25 then return end
+    tip.hotAltWait = 0
+    tip.hotRangeAttempts = tip.hotRangeAttempts + 1
+    tip.hotAltRead = captureRolls(tip)
+    if tip.hotAltRead then tip:Show() end
+end
+
+local hookedTips = {}
+
+-- Roll data arrived for an item: show its rolls in any open tooltip that is still waiting for them.
+local rollData = CreateFrame("Frame")
+pcall(rollData.RegisterEvent, rollData, "HOT_ITEM_STAT_GROUP_UPDATE")
+rollData:SetScript("OnEvent", function(_, _, itemId)
+    for _, tip in ipairs(hookedTips) do
+        if tip:IsShown() and tip.hotRollShown and not tip.hotAltRead then
+            local _, link = tip:GetItem()
+            if link and tonumber(link:match("item:(%d+)")) == tonumber(itemId) then
+                tip.hotAltRead = captureRolls(tip)
+                if tip.hotAltRead then tip:Show() end
+            end
+        end
+    end
+end)
+
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function()
+    for _, tip in ipairs({GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2}) do
+        tip:HookScript("OnTooltipCleared", function(t)
+            if t.hotBars then
+                for _, bar in pairs(t.hotBars) do
+                    if bar.anchor then
+                        bar.anchor:SetAlpha(bar.originalAlpha)
+                        bar.anchor = nil
+                    end
+                    bar:Hide()
+                end
+            end
+            t.hotBuildRow, t.hotBuildPoints = nil, nil
+            t.hotRollShown = nil
+            t.hotRollPositions, t.hotAltRead, t.hotAltWait = nil, nil, nil
+        end)
+        hookedTips[#hookedTips + 1] = tip
+        tip:HookScript("OnTooltipSetItem", tooltip)
+        -- The setter identifies the actual equipment slot even when a bag copy has the same link.
+        hooksecurefunc(tip, "SetInventoryItem", function(t, unit, slot)
+            if not t.hotBuildRow or not UnitIsUnit(unit, "player") or slot < 1 or slot > 19 then return end
+            local right = _G[t:GetName() .. "TextRight" .. t.hotBuildRow]
+            if right then right:SetText(t.hotBuildPoints) end
+        end)
+        tip:HookScript("OnUpdate", pollAlt)
+    end
+end)
