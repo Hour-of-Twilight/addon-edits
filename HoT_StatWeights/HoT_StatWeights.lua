@@ -131,7 +131,11 @@ end
 local ARMOR_TYPES = {"Any", "Cloth", "Leather", "Mail", "Plate"}
 local built, content, scroll, layout, update
 local mainSliders, secondarySliders, sliderCount = {}, {}, 0
-local headers = {}
+local headers, cards = {}, {}
+-- HoT's own logo, shipped with the client (the login and character screens use it); transparent background
+local LOGO = "Interface\\Logo\\fulllogo transparent_512"
+local GOLD, TEAL_FILL = {1, 0.85, 0.56}, {0.12, 0.79, 0.72}
+local logo, title
 local intro, noSecondary, armorDrop, armorSlider, codeBox, exportButton, importButton, codeHint, minimapCheck
 
 local function newSlider(onChange)
@@ -143,11 +147,23 @@ local function newSlider(onChange)
     _G[name .. "Low"]:SetText("0")
     _G[name .. "High"]:SetText("10")
     slider.label = _G[name .. "Text"]
+    local thumb = slider:GetThumbTexture()
+    if thumb then thumb:SetVertexColor(1, 0.84, 0.49) end
+    slider.fill = slider:CreateTexture(nil, "ARTWORK")
+    slider.fill:SetTexture(TEAL_FILL[1], TEAL_FILL[2], TEAL_FILL[3], 0.85)
+    slider.fill:SetHeight(4)
+    slider.fill:SetPoint("LEFT", slider, "LEFT", 7, 0)
     slider:SetScript("OnValueChanged", function(self, value)
         if self.updating then return end
         onChange(self, math.floor(value + 0.5))
     end)
     return slider
+end
+
+local function paintFill(slider)
+    local value = slider:GetValue() or 0
+    slider.fill:SetWidth(math.max(1, (slider:GetWidth() - 14) * value / 10))
+    if value > 0 then slider.fill:Show() else slider.fill:Hide() end
 end
 
 local function statSlider(list)
@@ -183,9 +199,10 @@ update = function()
         slider.updating = true
         slider:SetValue(value)
         slider.updating = nil
-        slider.label:SetFormattedText("%s: %d  |cffaaaaaa(%.0f%%)|r", titles[stat] or stat, value,
+        slider.label:SetFormattedText("%s  |cffffd166%d|r  |cff8fb3b0%.0f%%|r", titles[stat] or stat, value,
             total > 0 and value * 100 / total or 0)
         slider:Show()
+        paintFill(slider)
     end
     for i = 1, primaryCount do show(mainSliders[i], stats[i]) end
     local secondary = secondaryStats()
@@ -198,8 +215,9 @@ update = function()
     armorSlider.updating = true
     armorSlider:SetValue(weights.armorPriority)
     armorSlider.updating = nil
-    armorSlider.label:SetFormattedText("Armor priority: %d  |cffaaaaaa(100 Armor = %d points)|r",
+    armorSlider.label:SetFormattedText("Armor priority  |cffffd166%d|r  |cff8fb3b0100 Armor = %d points|r",
         weights.armorPriority, weights.armorPriority)
+    paintFill(armorSlider)
     UIDropDownMenu_SetSelectedValue(armorDrop, weights.armorType or "Any")
     UIDropDownMenu_SetText(armorDrop, weights.armorType or "Any")
     minimapCheck:SetChecked(weights.showMinimapButton)
@@ -217,13 +235,31 @@ layout = function()
         return
     end
     content:SetWidth(width)
-    local column = (width - 52) / 2
-    intro:SetWidth(width - 20)
-    local y = -(16 + intro:GetHeight() + 20)
-    local function header(index)
+    -- HoT's Settings window re-parents the panel, which resets frame levels: keep the cards under the controls
+    local base = content:GetFrameLevel()
+    for _, card in ipairs(cards) do card:SetFrameLevel(base + 1) end
+    for _, control in ipairs({armorDrop, armorSlider, codeBox, exportButton, importButton, minimapCheck}) do
+        control:SetFrameLevel(base + 3)
+    end
+    for _, list in ipairs({mainSliders, secondarySliders}) do
+        for _, slider in ipairs(list) do slider:SetFrameLevel(base + 3) end
+    end
+    local column = (width - 72) / 2
+    intro:SetWidth(math.min(width - 60, 560))
+    local y = -(4 + logo:GetHeight() + 2 + title:GetHeight() + 8 + intro:GetHeight() + 18)
+    local top
+    local function beginCard(index)
+        top = y
         headers[index]:ClearAllPoints()
-        headers[index]:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
-        y = y - 26
+        headers[index]:SetPoint("TOPLEFT", content, "TOPLEFT", 20, y - 12)
+        y = y - 40
+    end
+    local function endCard(index)
+        cards[index]:ClearAllPoints()
+        cards[index]:SetPoint("TOPLEFT", content, "TOPLEFT", 6, top)
+        cards[index]:SetPoint("TOPRIGHT", content, "TOPRIGHT", -6, top)
+        cards[index]:SetHeight(top - y + 4)
+        y = y - 16
     end
     local function sliders(list)
         local shown = 0
@@ -231,47 +267,53 @@ layout = function()
             if slider:IsShown() then
                 local col, row = shown % 2, math.floor(shown / 2)
                 slider:ClearAllPoints()
-                slider:SetPoint("TOPLEFT", content, "TOPLEFT", 16 + col * (column + 20), y - 14 - row * 46)
-                slider:SetWidth(column)
+                slider:SetPoint("TOPLEFT", content, "TOPLEFT", 26 + col * (column + 20), y - 14 - row * 48)
+                slider:SetWidth(column - 12)
+                paintFill(slider)
                 shown = shown + 1
             end
         end
-        y = y - math.ceil(shown / 2) * 46 - 10
+        y = y - math.ceil(shown / 2) * 48
     end
-    header(1)
+    beginCard(1)
     sliders(mainSliders)
-    header(2)
+    endCard(1)
+    beginCard(2)
     if noSecondary:IsShown() then
         noSecondary:ClearAllPoints()
-        noSecondary:SetPoint("TOPLEFT", content, "TOPLEFT", 16, y)
-        noSecondary:SetWidth(width - 32)
-        y = y - noSecondary:GetHeight() - 16
+        noSecondary:SetPoint("TOPLEFT", content, "TOPLEFT", 26, y)
+        noSecondary:SetWidth(width - 52)
+        y = y - noSecondary:GetHeight() - 12
     end
     sliders(secondarySliders)
-    header(3)
+    endCard(2)
+    beginCard(3)
     armorDrop:ClearAllPoints()
-    armorDrop:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y - 2)
+    armorDrop:SetPoint("TOPLEFT", content, "TOPLEFT", 8, y - 4)
     armorSlider:ClearAllPoints()
-    armorSlider:SetPoint("TOPLEFT", content, "TOPLEFT", 16 + column + 20, y - 14)
-    armorSlider:SetWidth(column)
-    y = y - 56
-    header(4)
+    armorSlider:SetPoint("TOPLEFT", content, "TOPLEFT", 26 + column + 20, y - 14)
+    armorSlider:SetWidth(column - 12)
+    paintFill(armorSlider)
+    y = y - 48
+    endCard(3)
+    beginCard(4)
     codeHint:ClearAllPoints()
-    codeHint:SetPoint("TOPLEFT", content, "TOPLEFT", 16, y)
-    codeHint:SetWidth(width - 32)
+    codeHint:SetPoint("TOPLEFT", content, "TOPLEFT", 26, y)
+    codeHint:SetWidth(width - 52)
     y = y - codeHint:GetHeight() - 8
     codeBox:ClearAllPoints()
-    codeBox:SetPoint("TOPLEFT", content, "TOPLEFT", 22, y)
-    codeBox:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+    codeBox:SetPoint("TOPLEFT", content, "TOPLEFT", 32, y)
+    codeBox:SetPoint("RIGHT", content, "RIGHT", -26, 0)
     y = y - 28
     exportButton:ClearAllPoints()
-    exportButton:SetPoint("TOPLEFT", content, "TOPLEFT", 16, y)
+    exportButton:SetPoint("TOPLEFT", content, "TOPLEFT", 26, y)
     importButton:ClearAllPoints()
     importButton:SetPoint("LEFT", exportButton, "RIGHT", 8, 0)
-    y = y - 40
+    y = y - 34
     minimapCheck:ClearAllPoints()
-    minimapCheck:SetPoint("TOPLEFT", content, "TOPLEFT", 12, y)
-    y = y - 36
+    minimapCheck:SetPoint("TOPLEFT", content, "TOPLEFT", 22, y)
+    y = y - 30
+    endCard(4)
     content:SetHeight(-y)
 end
 
@@ -285,22 +327,39 @@ local function build()
     scroll:SetScrollChild(content)
     scroll:SetScript("OnSizeChanged", function() layout() end)
 
-    local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -6)
-    title:SetText("HoT Stat Weights")
+    logo = content:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture(LOGO)
+    logo:SetTexCoord(0, 1, 0.125, 0.875) -- the art fills rows 32-224 of the 512x256 image
+    logo:SetSize(256, 96)
+    logo:SetPoint("TOP", content, "TOP", 0, -4)
+    title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOP", logo, "BOTTOM", 0, -2)
+    title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    title:SetText("Stat Weights")
     intro = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    intro:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-    intro:SetJustifyH("LEFT")
+    intro:SetPoint("TOP", title, "BOTTOM", 0, -8)
+    intro:SetJustifyH("CENTER")
+    intro:SetTextColor(0.84, 0.9, 0.89)
     intro:SetText("Set how much each stat matters to your build: 0 is off, 1 to 10 is its priority. Main and "
         .. "secondary stats each share 100% between their stats. Item tooltips show how well each stat rolled, and "
         .. "a Build Score: (weighted stats + armor points), plus 10% when the armor type matches.")
 
     for index, text in ipairs({"Main Stats", "Secondary Stats", "Armor", "Build Code"}) do
-        headers[index] = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        -- a dark teal card with a gold border behind each section (the look of the original window)
+        local card = CreateFrame("Frame", nil, content)
+        card:SetFrameLevel(content:GetFrameLevel())
+        card:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 14, insets = {left = 3, right = 3, top = 3, bottom = 3}})
+        card:SetBackdropColor(0.025, 0.067, 0.072, 0.92)
+        card:SetBackdropBorderColor(0.82, 0.65, 0.36)
+        cards[index] = card
+        -- drawn on its card, so it's always above the card's background
+        headers[index] = card:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        headers[index]:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         headers[index]:SetText(text)
     end
     for i = 1, primaryCount do statSlider(mainSliders) end
-    noSecondary = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    noSecondary = cards[2]:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     noSecondary:SetJustifyH("LEFT")
     noSecondary:SetText("None discovered yet. Hover gear with rolled secondary stats to add them here.")
 
@@ -323,7 +382,7 @@ local function build()
         update()
     end)
 
-    codeHint = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    codeHint = cards[4]:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     codeHint:SetJustifyH("LEFT")
     codeHint:SetText("Export puts this character's build in the box to copy (Ctrl+C). To use someone's build, "
         .. "paste their code and press Import.")
