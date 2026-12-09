@@ -685,7 +685,25 @@ login:SetScript("OnEvent", function()
     if weights.showMinimapButton == nil then weights.showMinimapButton = true end
     minimapButton = CreateFrame("Button", "HoTStatWeightsMinimapButton", Minimap)
     minimapButton:SetSize(32, 32)
-    minimapButton:SetPoint("CENTER", Minimap, "BOTTOMLEFT", 16, 20)
+    -- Drag it around the edge of the minimap; the angle is saved per character.
+    local function placeMinimapButton()
+        local angle = math.rad(tonumber(weights.minimapAngle) or 225)
+        local radius = Minimap:GetWidth() / 2 + 5
+        minimapButton:ClearAllPoints()
+        minimapButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+    end
+    placeMinimapButton()
+    minimapButton:RegisterForDrag("LeftButton")
+    minimapButton:SetScript("OnDragStart", function(self)
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local scale = Minimap:GetEffectiveScale()
+            local cx, cy = GetCursorPosition()
+            weights.minimapAngle = math.deg(math.atan2(cy / scale - my, cx / scale - mx)) % 360
+            placeMinimapButton()
+        end)
+    end)
+    minimapButton:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     minimapButton:SetFrameLevel(Minimap:GetFrameLevel() + 8)
     local icon = minimapButton:CreateTexture(nil, "BACKGROUND")
     icon:SetTexture("Interface\\Icons\\INV_Misc_PocketWatch_01")
@@ -701,6 +719,7 @@ login:SetScript("OnEvent", function()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("HoT Stat Weights")
         GameTooltip:AddLine("Click to open settings.", 1, 1, 1)
+        GameTooltip:AddLine("Drag to move around the minimap.", 1, 1, 1)
         GameTooltip:Show()
     end)
     minimapButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -722,7 +741,39 @@ local function rollName(label)
     return (aliases[name] or name):lower()
 end
 
+-- Roll ranges. HoT adds them to item tooltips only while its "show roll ranges without Alt" setting
+-- (GetItemRollRangesAlwaysShown, cvar itemRollRangesAlwaysShown) is on or Alt is held. Read them from a
+-- hidden tooltip, turning the setting on only while that tooltip is built, so the player's own setting and
+-- HoT's visible tooltips stay as they are.
+local function rangesShown()
+    if GetItemRollRangesAlwaysShown then return GetItemRollRangesAlwaysShown() and true or false end
+    local ok, value = pcall(GetCVar, "itemRollRangesAlwaysShown")
+    return ok and tostring(value) == "1"
+end
+
+local function setRangesShown(on)
+    if SetItemRollRangesAlwaysShown then
+        SetItemRollRangesAlwaysShown(on)
+    else
+        pcall(SetCVar, "itemRollRangesAlwaysShown", on and "1" or "0")
+    end
+end
+
 local scanner
+local function scanRolls(link)
+    scanner = scanner or CreateFrame("GameTooltip", "HoTBuildRollScanner", UIParent, "GameTooltipTemplate")
+    local wasShown = rangesShown()
+    if not wasShown then setRangesShown(true) end
+    scanner:SetOwner(UIParent, "ANCHOR_NONE")
+    scanner:ClearLines()
+    local ok = pcall(scanner.SetHyperlink, scanner, link)
+    if not wasShown then setRangesShown(false) end
+    local rows, readable, rolls = {}, 0, {}
+    if ok then rows, readable, rolls = readAltRanges(scanner) end
+    scanner:Hide()
+    return rows, readable, rolls
+end
+
 local armorSlots = {INVTYPE_HEAD=true, INVTYPE_SHOULDER=true, INVTYPE_CHEST=true, INVTYPE_ROBE=true,
     INVTYPE_WRIST=true, INVTYPE_HAND=true, INVTYPE_WAIST=true, INVTYPE_LEGS=true, INVTYPE_FEET=true}
 local function score(link, total)
@@ -744,13 +795,7 @@ local function score(link, total)
     end
     for stat in pairs(weights.confirmed) do
         if (stat:sub(1,5) == "roll:" or (stat == "Spell Power" and not spellPower)) and weights[stat] > 0 then
-            scanner = scanner or CreateFrame("GameTooltip", "HoTBuildRollScanner", UIParent, "GameTooltipTemplate")
-            scanner:SetOwner(UIParent, "ANCHOR_NONE")
-            scanner:ClearLines()
-            scanner.hotRangeLines = nil
-            scanner:SetHyperlink(link)
-            local _, _, rolls = readAltRanges(scanner)
-            scanner:Hide()
+            local _, _, rolls = scanRolls(link)
             for _, roll in ipairs(rolls) do
                 local name = rollName(roll.label)
                 local key = "roll:" .. name
@@ -833,25 +878,6 @@ end
 
 local frame = CreateFrame("Frame")
 
--- One-shot diagnostic. Poll after hovering so native Alt text has time to refresh.
-local probe = CreateFrame("Frame")
-probe:Hide()
-local probeLink, held
-local numericRange = "[+-]?%d+%.?%d*%%?%s*%-%s*[+-]?%d+%.?%d*%%?"
-local function compactStatText(raw)
-    local function stripRange(bracket)
-        local plain = bracket:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-        plain = plain:gsub("–", "-"):gsub("—", "-")
-        local bounds = plain:sub(2, -2)
-        if bounds:match("^%s*" .. numericRange .. "%s*$")
-            or bounds:match("^%s*" .. numericRange .. "%s*/%s*" .. numericRange .. "%s*$") then
-            return ""
-        end
-        return bracket
-    end
-    return (raw:gsub("%b()", stripRange):gsub("%b[]", stripRange))
-end
-
 readAltRanges = function(tip)
     local rows = {}
     local rolls = {}
@@ -861,8 +887,6 @@ readAltRanges = function(tip)
         for _, side in ipairs({"Left", "Right"}) do
             local font = _G[tip:GetName() .. "Text" .. side .. i]
             local text = font and font:IsShown() and font:GetText()
-            local saved = tip.hotRangeLines and tip.hotRangeLines[font]
-            if saved and text == saved.compact then text = saved.raw end
             if text then parts[#parts + 1] = text end
         end
         local line = table.concat(parts, " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -888,19 +912,6 @@ readAltRanges = function(tip)
                 if isDps then label = "DPS" end
                 if label ~= "" then
                     rolls[#rolls + 1] = {label = label, value = value, baseValue = baseValue, low = low, high = high}
-                end
-            end
-        end
-        -- Weapon damage can have two ranges on a line without its own score.
-        for _, side in ipairs({"Left", "Right"}) do
-            local font = _G[tip:GetName() .. "Text" .. side .. i]
-            local raw = font and font:IsShown() and font:GetText()
-            if raw then
-                local compact = compactStatText(raw)
-                if compact ~= raw then
-                    tip.hotRangeLines = tip.hotRangeLines or {}
-                    tip.hotRangeLines[font] = {raw = raw, compact = compact}
-                    if not IsAltKeyDown() then font:SetText(compact) end
                 end
             end
         end
@@ -997,10 +1008,11 @@ local function displayRolls(tip, rolls)
 end
 
 local function captureRolls(tip)
-    local _, _, rolls = readAltRanges(tip)
-    if #rolls == 0 then return end
     local _, link = tip:GetItem()
-    local loc = link and select(9, GetItemInfo(link))
+    if not link then return end
+    local _, _, rolls = scanRolls(link)
+    if #rolls == 0 then return end
+    local loc = select(9, GetItemInfo(link))
     if weights and slots[loc] then
         local names = {}
         for token in pairs(GetItemStats(link) or {}) do
@@ -1049,20 +1061,10 @@ local function tooltip(tip)
     addBuildScore(tip, link)
 end
 
+-- Roll data can arrive from the server a moment after the first hover: try again a few times.
 local function pollAlt(tip, elapsed)
-    if tip.hotRangeLines then
-        local alt = IsAltKeyDown()
-        for font, saved in pairs(tip.hotRangeLines) do
-            local current = font:GetText()
-            if alt and current == saved.compact then
-                font:SetText(saved.raw)
-            elseif not alt and current == saved.raw then
-                font:SetText(saved.compact)
-            end
-        end
-    end
     if not tip.hotRollShown or tip.hotAltRead then return end
-    if tip.hotRangeAttempts >= 4 and not IsAltKeyDown() then return end
+    if tip.hotRangeAttempts >= 8 then return end
     tip.hotAltWait = (tip.hotAltWait or 0) + elapsed
     if tip.hotAltWait < 0.25 then return end
     tip.hotAltWait = 0
@@ -1071,42 +1073,8 @@ local function pollAlt(tip, elapsed)
     if tip.hotAltRead then tip:Show() end
 end
 
-SLASH_HOTROLLPROBE1 = "/swtest"
-SlashCmdList.HOTROLLPROBE = function()
-    probeLink, held = nil, 0
-    probe:Show()
-    print("Stat Weights: Hover an item for one second.")
-end
-probe:SetScript("OnUpdate", function(self, elapsed)
-    local link
-    if GameTooltip:IsShown() then
-        local _, current = GameTooltip:GetItem()
-        link = current
-    end
-    if not link or link ~= probeLink then
-        probeLink, held = link, 0
-        return
-    end
-    held = held + elapsed
-    if held < 1 then return end
-    self:Hide()
-    local rows, readable = readAltRanges(GameTooltip)
-    print(string.format("Stat Weights: %s - %d range(s) in %d readable tooltip lines.", link, #rows, readable))
-    for _, line in ipairs(rows) do print(line) end
-end)
-
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function()
-    -- HoT's native option exposes roll bounds when hovering without Alt.
-    if type(SetItemRollRangesAlwaysShown) == "function" then
-        pcall(SetItemRollRangesAlwaysShown, true)
-    end
-    if GetCVar and SetCVar then
-        local ok, value = pcall(GetCVar, "itemRollRangesAlwaysShown")
-        if ok and value and tostring(value) ~= "1" then
-            pcall(SetCVar, "itemRollRangesAlwaysShown", "1")
-        end
-    end
     for _, tip in ipairs({GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2}) do
         tip:HookScript("OnTooltipCleared", function(t)
             if t.hotBars then
@@ -1119,7 +1087,6 @@ frame:SetScript("OnEvent", function()
                 end
             end
             t.hotBuildRow, t.hotBuildPoints = nil, nil
-            t.hotRangeLines = nil
             t.hotRollShown = nil
             t.hotRollPositions, t.hotAltRead, t.hotAltWait = nil, nil, nil
         end)
