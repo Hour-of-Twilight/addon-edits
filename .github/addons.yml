@@ -104,6 +104,15 @@ addons:
       - DragonUI
       - DragonUI_Options
 
+  - id: diabolicui
+    name: DiabolicUI
+    summary: Diablo-style interface with health and mana/Focus globes, tuned for Hour of Twilight.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: DiabolicUI
+    hotMcp: 0.4.3
+    folders:
+      - DiabolicUI
+
   - id: grid
     name: Grid
     summary: Compact grid of party and raid frames.
