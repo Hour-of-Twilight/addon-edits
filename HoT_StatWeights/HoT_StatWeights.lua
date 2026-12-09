@@ -153,7 +153,7 @@ local function openSettings()
     shell:SetBackdropBorderColor(0.82, 0.65, 0.36)
     -- Sample the unlettered lower-right corner of the crest. Mirrored edges
     -- keep the grain continuous, including the partial tiles along the frame.
-    local crestPath = "Interface\\AddOns\\HoT Stat Weights\\TwilightCrest.blp"
+    local crestPath = "Interface\\AddOns\\HoT_StatWeights\\TwilightCrest.blp"
     local grain = {}
     local function layoutGrain(width, height)
         local used = 0
