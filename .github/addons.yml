@@ -183,3 +183,12 @@ addons:
     mainFolder: Clique
     folders:
       - Clique
+
+  - id: hot_statweights
+    name: HoT Stat Weights
+    summary: Shows how well each stat on your gear rolled, and scores gear for your build.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: HoT_StatWeights
+    hotMcp: 0.4.4
+    folders:
+      - HoT_StatWeights
