@@ -430,6 +430,9 @@ local function openSettings()
     bar:SetWidth(16)
     bar:SetPoint("BOTTOMRIGHT", -26, listBottom + 18)
     bar:SetValueStep(1)
+    -- The template's OnValueChanged scrolls the bar's parent as if it were a ScrollFrame, which it isn't here.
+    -- Replace it before the first layout; the list is redrawn by refresh (set below).
+    bar:SetScript("OnValueChanged", nil)
     local empty = caption(list, "GameFontDisable", "No matching stats", 5, 8)
     local rows, results = {}, {}
     local visible = 7
@@ -1011,7 +1014,12 @@ local function captureRolls(tip)
     local _, link = tip:GetItem()
     if not link then return end
     local _, _, rolls = scanRolls(link)
-    if #rolls == 0 then return end
+    if #rolls == 0 then
+        -- HoT asks the server for an item's roll data the first time it's needed. GetItemStatGroup marks the
+        -- item so HOT_ITEM_STAT_GROUP_UPDATE fires when the data arrives (see the event handler below).
+        if GetItemStatGroup then GetItemStatGroup(link) end
+        return
+    end
     local loc = select(9, GetItemInfo(link))
     if weights and slots[loc] then
         local names = {}
@@ -1064,7 +1072,7 @@ end
 -- Roll data can arrive from the server a moment after the first hover: try again a few times.
 local function pollAlt(tip, elapsed)
     if not tip.hotRollShown or tip.hotAltRead then return end
-    if tip.hotRangeAttempts >= 8 then return end
+    if tip.hotRangeAttempts >= 20 then return end
     tip.hotAltWait = (tip.hotAltWait or 0) + elapsed
     if tip.hotAltWait < 0.25 then return end
     tip.hotAltWait = 0
@@ -1072,6 +1080,23 @@ local function pollAlt(tip, elapsed)
     tip.hotAltRead = captureRolls(tip)
     if tip.hotAltRead then tip:Show() end
 end
+
+local hookedTips = {}
+
+-- Roll data arrived for an item: show its rolls in any open tooltip that is still waiting for them.
+local rollData = CreateFrame("Frame")
+pcall(rollData.RegisterEvent, rollData, "HOT_ITEM_STAT_GROUP_UPDATE")
+rollData:SetScript("OnEvent", function(_, _, itemId)
+    for _, tip in ipairs(hookedTips) do
+        if tip:IsShown() and tip.hotRollShown and not tip.hotAltRead then
+            local _, link = tip:GetItem()
+            if link and tonumber(link:match("item:(%d+)")) == tonumber(itemId) then
+                tip.hotAltRead = captureRolls(tip)
+                if tip.hotAltRead then tip:Show() end
+            end
+        end
+    end
+end)
 
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function()
@@ -1090,6 +1115,7 @@ frame:SetScript("OnEvent", function()
             t.hotRollShown = nil
             t.hotRollPositions, t.hotAltRead, t.hotAltWait = nil, nil, nil
         end)
+        hookedTips[#hookedTips + 1] = tip
         tip:HookScript("OnTooltipSetItem", tooltip)
         -- The setter identifies the actual equipment slot even when a bag copy has the same link.
         hooksecurefunc(tip, "SetInventoryItem", function(t, unit, slot)
