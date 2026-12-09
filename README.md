@@ -29,6 +29,11 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **DragonUI** - Retail-style interface with an editor mode
 - **DragonUI_Options** - DragonUI configuration panel
 
+### DiabolicUI
+
+- **DiabolicUI** — Diablo III-style interface: health and split mana/Focus globes, action bars, unit frames,
+  minimap, chat and tooltips (by Lars Norberg, MIT)
+
 ### ElvUI Suite
 
 - **ElvUI** — Comprehensive UI replacement framework
