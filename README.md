@@ -67,6 +67,7 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **Bejeweled** — Bejeweled minigame
 - **Clique** — Click-casting on unit frames, bound from the spellbook
 - **CompactRaidFrame** — Compact raid unit frames
+- **GemRecycler** — Recycle unwanted gems one click at a time, and a bigger Jewelcrafting window with gem tooltips, owned/socketed marks and a research overview (`/grc`)
 - **Grid** — Compact party/raid frame grid (ships its own Ace2 libraries)
 - **Healium** — Party/raid frames with click-to-heal spell buttons
 - **HoT_StatWeights** — Roll quality of each stat in item tooltips, and a Build Score from your stat priorities (`/hotsw`)

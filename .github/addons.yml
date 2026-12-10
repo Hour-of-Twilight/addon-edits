@@ -201,3 +201,11 @@ addons:
     hotMcp: 0.4.4
     folders:
       - HoT_StatWeights
+
+  - id: gemrecycler
+    name: Gem Recycler
+    summary: Recycle unwanted gems one click at a time, plus a bigger Jewelcrafting window.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: GemRecycler
+    folders:
+      - GemRecycler
