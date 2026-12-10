@@ -134,6 +134,15 @@ local function pageHeading(page, text)
     heading:SetText(text)
 end
 
+local function optionsCard(parent)
+    local card = CreateFrame("Frame", nil, parent)
+    card:SetBackdrop({bgFile = [[Interface\Buttons\WHITE8X8]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
+        edgeSize = 12, insets = {left = 3, right = 3, top = 3, bottom = 3}})
+    card:SetBackdropColor(0.025, 0.067, 0.072, 0.95)
+    card:SetBackdropBorderColor(0.82, 0.65, 0.36, 0.8)
+    return card
+end
+
 local root = settingsPage("HoTStatWeightsRoot", "HoT Stat Weights")
 local guide = settingsPage("HoTStatWeightsGuide", "How It Works", root.name)
 pageHeading(guide, guide.name)
@@ -146,33 +155,38 @@ do
     scroll:SetScrollChild(content)
     local sections = {}
     local function example(title, description, gold, green)
+        local card = optionsCard(content)
         local icon
         if gold or green then
-            icon = content:CreateTexture(nil, "ARTWORK")
+            icon = card:CreateTexture(nil, "ARTWORK")
             icon:SetTexture("Interface\\Icons\\INV_Chest_Chain")
             icon:SetSize(48, 48)
+            icon:SetPoint("TOPLEFT", 16, -14)
         end
         if gold then
-            local arrow = content:CreateTexture(nil, "OVERLAY")
+            local arrow = card:CreateTexture(nil, "OVERLAY")
             arrow:SetTexture("Interface\\AddOns\\HoT_StatWeights\\GoldRollArrow")
             arrow:SetSize(18, 18)
             arrow:SetPoint("TOPLEFT", icon, "TOPLEFT", 1, -1)
         end
         if green then
-            local arrow = content:CreateTexture(nil, "OVERLAY")
+            local arrow = card:CreateTexture(nil, "OVERLAY")
             arrow:SetTexture("Interface\\CraftingFrame\\UpgradeArrow")
             arrow:SetVertexColor(0, 1, 0)
             arrow:SetSize(18, 20)
             arrow:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -1, -1)
         end
-        local heading = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+        local heading = card:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+        local inset = icon and 78 or 16
+        heading:SetPoint("TOPLEFT", inset, -14)
         heading:SetJustifyH("LEFT")
+        heading:SetTextColor(1, 0.81, 0.49)
         heading:SetText(title)
-        local body = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        local body = card:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
         body:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -6)
         body:SetJustifyH("LEFT")
         body:SetText(description)
-        sections[#sections + 1] = {heading = heading, body = body, icon = icon}
+        sections[#sections + 1] = {card = card, heading = heading, body = body, inset = inset, icon = icon}
     end
     example("Reading Stat Rolls",
         "Hover over an item to see how each stat rolled. If Spirit ranges from 60 to 80, a roll of 70 fills half the bar (50%). |cffffcf70Overall Roll|r averages the percentages of all stats with a variable range. Fixed stats are skipped.")
@@ -204,17 +218,19 @@ do
     end
     local function fitGuideText()
         local width = scroll:GetWidth()
-        if width <= 70 then return end
+        if width <= 96 then return end
         content:SetWidth(width)
         local y = 4
         for _, section in ipairs(sections) do
-            local inset = section.icon and 62 or 0
-            if section.icon then section.icon:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y) end
-            section.heading:SetPoint("TOPLEFT", content, "TOPLEFT", inset, -y)
-            fit(section.heading, width - inset - 8)
-            fit(section.body, width - inset - 8)
-            local height = section.heading:GetHeight() + 6 + section.body:GetHeight()
-            y = y + math.max(section.icon and 48 or 0, height) + 22
+            section.card:SetPoint("TOPLEFT", content, "TOPLEFT", 1, -y)
+            section.card:SetWidth(width - 2)
+            local textWidth = width - 2 - section.inset - 16
+            fit(section.heading, textWidth)
+            fit(section.body, textWidth)
+            local textHeight = section.heading:GetHeight() + 6 + section.body:GetHeight()
+            local height = math.max(section.icon and 48 or 0, textHeight) + 28
+            section.card:SetHeight(height)
+            y = y + height + 10
         end
         content:SetHeight(y)
     end
@@ -224,28 +240,116 @@ end
 local panel = settingsPage("HoTStatWeightsPanel", "Build Score", root.name)
 local bagRefresh = CreateFrame("Frame")
 bagRefresh:Hide()
+local catalysts = {
+    "Bandit", "Bastion", "Champion", "Crusader", "Grove", "Hierophant", "Marauder",
+    "Physician", "Prophet", "Skirmisher", "Soldier", "Sorcerer", "Spellbreaker", "Warden",
+    "Catalyst: Uncommon", "Catalyst: Rare", "Catalyst: Epic", "Catalyst: Legendary",
+    "Catalyst: Level Boost", "Catalyst: Notable Talent",
+}
+local catalystNames = {}
+for _, name in ipairs(catalysts) do
+    catalystNames[name] = name
+    if not name:match("^Catalyst:") then
+        catalystNames["Catalyst of the " .. name] = name
+    end
+end
 do
     local settings = settingsPage("HoTStatWeightsSettings", "Settings", root.name)
     pageHeading(settings, settings.name)
-    local check = CreateFrame("CheckButton", "HoTStatWeightsMinimapCheck", settings, "InterfaceOptionsCheckButtonTemplate")
-    check:SetPoint("TOPLEFT", settings, "TOPLEFT", 16, -50)
-    _G[check:GetName() .. "Text"]:SetText("Show minimap button")
-    local compact = CreateFrame("CheckButton", "HoTStatWeightsCompactCheck", settings, "InterfaceOptionsCheckButtonTemplate")
-    compact:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 0, -12)
-    _G[compact:GetName() .. "Text"]:SetText("Compact mode")
-    local hint = settings:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    hint:SetPoint("TOPLEFT", compact, "BOTTOMLEFT", 28, -2)
+
+    local function divider(card, offset, opacity)
+        local line = card:CreateTexture(nil, "ARTWORK")
+        line:SetTexture(0.82, 0.65, 0.36, opacity)
+        line:SetPoint("TOPLEFT", card, "TOPLEFT", 16, offset)
+        line:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, offset)
+        line:SetHeight(1)
+    end
+
+    local function section(title, iconPath)
+        local card = optionsCard(settings)
+        local icon = card:CreateTexture(nil, "ARTWORK")
+        icon:SetTexture(iconPath)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        icon:SetSize(22, 22)
+        icon:SetPoint("TOPLEFT", 16, -13)
+        local heading = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        heading:SetPoint("LEFT", icon, "RIGHT", 9, 0)
+        heading:SetTextColor(1, 0.81, 0.49)
+        heading:SetText(title)
+        divider(card, -44, 0.55)
+        return card
+    end
+
+    local function toggle(card, name, title, offset)
+        local control = CreateFrame("CheckButton", name, card, "InterfaceOptionsCheckButtonTemplate")
+        control:SetPoint("TOPLEFT", 14, offset)
+        _G[name .. "Text"]:SetText(title)
+        return control
+    end
+
+    local display = section("Display", [[Interface\Icons\INV_Misc_Spyglass_03]])
+    display:SetPoint("TOPLEFT", 16, -51)
+    display:SetHeight(156)
+    local bags = section("Bags", [[Interface\Icons\INV_Misc_Bag_10]])
+    bags:SetPoint("TOPLEFT", display, "BOTTOMLEFT", 0, -12)
+
+    local check = toggle(display, "HoTStatWeightsMinimapCheck", "Show minimap button", -51)
+    divider(display, -83, 0.22)
+    local compact = toggle(display, "HoTStatWeightsCompactCheck", "Compact mode", -91)
+    local hint = display:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", compact, "BOTTOMLEFT", 28, -1)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Hide individual stat rolls.\nShow only Overall Roll and Build Score when available.")
+    hint:SetTextColor(0.71, 0.77, 0.76)
+    hint:SetText("Show only Overall Roll and Build Score when available.")
     compact:SetScript("OnClick", function(self)
         if weights then character.compactMode = self:GetChecked() and true or false end
     end)
-    local arrows = CreateFrame("CheckButton", "HoTStatWeightsHideBagArrows", settings, "InterfaceOptionsCheckButtonTemplate")
-    arrows:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -28, -12)
-    _G[arrows:GetName() .. "Text"]:SetText("Hide bag arrows")
+    local arrows = toggle(bags, "HoTStatWeightsHideBagArrows", "Hide bag arrows", -51)
     arrows:SetScript("OnClick", function(self)
         if not weights then return end
         character.hideBagArrows = self:GetChecked() and true or false
+        bagRefresh:Show()
+    end)
+    divider(bags, -83, 0.22)
+    local highlight = toggle(bags, "HoTStatWeightsHighlightCatalyst", "Highlight catalyst in bags", -93)
+    local catalystDrop = CreateFrame("Frame", "HoTStatWeightsCatalyst", bags, "UIDropDownMenuTemplate")
+    UIDropDownMenu_SetWidth(catalystDrop, 166)
+    if UIDropDownMenu_JustifyText then UIDropDownMenu_JustifyText(catalystDrop, "LEFT") end
+    local function layoutSettings()
+        local width = math.min(620, math.max(260, settings:GetWidth() - 40))
+        display:SetWidth(width)
+        bags:SetWidth(width)
+        hint:SetWidth(width - 58)
+        catalystDrop:ClearAllPoints()
+        if width >= 440 then
+            catalystDrop:SetPoint("LEFT", highlight, "LEFT", 220, -2)
+            bags:SetHeight(136)
+        else
+            catalystDrop:SetPoint("TOPLEFT", highlight, "BOTTOMLEFT", 11, -2)
+            bags:SetHeight(164)
+        end
+    end
+    settings:HookScript("OnSizeChanged", layoutSettings)
+    layoutSettings()
+    UIDropDownMenu_Initialize(catalystDrop, function()
+        for _, name in ipairs(catalysts) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = name
+            info.value = name
+            info.func = function(_, value)
+                if not character then return end
+                character.selectedCatalyst = value
+                UIDropDownMenu_SetSelectedValue(catalystDrop, value)
+                UIDropDownMenu_SetText(catalystDrop, value)
+                bagRefresh:Show()
+            end
+            info.arg1 = name
+            UIDropDownMenu_AddButton(info)
+        end
+    end)
+    highlight:SetScript("OnClick", function(self)
+        if not character then return end
+        character.highlightCatalyst = self:GetChecked() and true or false
         bagRefresh:Show()
     end)
     settings:HookScript("OnShow", function()
@@ -253,6 +357,10 @@ do
             check:SetChecked(character.showMinimapButton)
             compact:SetChecked(character.compactMode == true)
             arrows:SetChecked(character.hideBagArrows == true)
+            highlight:SetChecked(character.highlightCatalyst == true)
+            local selected = catalystNames[character.selectedCatalyst]
+            UIDropDownMenu_SetSelectedValue(catalystDrop, selected)
+            UIDropDownMenu_SetText(catalystDrop, selected or "Select catalyst")
         end
     end)
     check:SetScript("OnClick", function(self)
@@ -987,6 +1095,83 @@ local function overallRoll(rolls)
 end
 do
     local goldByLink = {}
+    local catalystTip
+    local function matchesCatalyst(link, bag, slot, selected)
+        local name, _, _, _, _, _, _, _, equipLoc = GetItemInfo(link)
+        if name and (not equipLoc or equipLoc == "") then return false end
+        if GetItemStatGroup and not selected:match("^Catalyst:") then
+            local _, group = GetItemStatGroup(link)
+            if catalystNames[group] == selected then return true end
+            if catalystNames[group] then return false end
+        end
+        catalystTip = catalystTip or CreateFrame("GameTooltip", "HoTStatWeightsCatalystScanner", UIParent, "GameTooltipTemplate")
+        catalystTip:SetOwner(UIParent, "ANCHOR_NONE")
+        catalystTip:ClearLines()
+        catalystTip:SetBagItem(bag, slot)
+        local matches = false
+        for i = 2, catalystTip:NumLines() do
+            local line = _G[catalystTip:GetName() .. "TextLeft" .. i]
+            local value = line and line:GetText()
+            if value then
+                value = value:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
+                if catalystNames[value] == selected then
+                    matches = true
+                    break
+                end
+            end
+        end
+        catalystTip:Hide()
+        return matches
+    end
+    local catalystShineCount = 0
+    local function markCatalyst(button, link, bag, slot)
+        if not AutoCastShine_AutoCastStart or not AutoCastShine_AutoCastStop then return end
+        local selected = character.highlightCatalyst and catalystNames[character.selectedCatalyst]
+        local matches = selected and link and matchesCatalyst(link, bag, slot, selected)
+        local shine = button.hotCatalystShine
+        if matches then
+            if not shine then
+                catalystShineCount = catalystShineCount + 1
+                shine = CreateFrame("Frame", "HoTStatWeightsCatalystShine" .. catalystShineCount,
+                    button, "AutoCastShineTemplate")
+                shine:ClearAllPoints()
+                shine:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
+                shine:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+                shine:EnableMouse(false)
+                button.hotCatalystShine = shine
+            end
+            if not shine.hotCatalystActive then
+                AutoCastShine_AutoCastStart(shine)
+                if not shine.hotCatalystBoost then
+                    local boost = CreateFrame("Frame", nil, shine)
+                    boost:SetAllPoints(shine)
+                    -- Two 62.5% layers bring the nominal intensity from 1.5x to 2.25x.
+                    boost:SetAlpha(0.625)
+                    for i = 1, 16 do
+                        local spark = _G[shine:GetName() .. i]
+                        if spark and spark:GetTexture() then
+                            for layer = 1, 2 do
+                                local light = boost:CreateTexture(nil, "OVERLAY", nil, layer)
+                                light:SetTexture(spark:GetTexture())
+                                light:SetTexCoord(spark:GetTexCoord())
+                                light:SetAllPoints(spark)
+                                light:SetBlendMode("ADD")
+                                light:SetVertexColor(spark:GetVertexColor())
+                                light:SetAlpha(spark:GetAlpha())
+                            end
+                        end
+                    end
+                    shine.hotCatalystBoost = boost
+                end
+                shine.hotCatalystBoost:Show()
+                shine.hotCatalystActive = true
+            end
+        elseif shine and shine.hotCatalystActive then
+            shine.hotCatalystBoost:Hide()
+            AutoCastShine_AutoCastStop(shine)
+            shine.hotCatalystActive = nil
+        end
+    end
     local function goldRoll(link)
         if not link or not slots[select(9, GetItemInfo(link))] then return false end
         if goldByLink[link] == nil then
@@ -997,8 +1182,10 @@ do
         end
         return goldByLink[link]
     end
-    local function mark(button, link, totals, results)
+    local function mark(button, bag, slot, totals, results)
         if not button then return end
+        local link = GetContainerItemLink(bag, slot)
+        markCatalyst(button, link, bag, slot)
         if character.hideBagArrows then
             if button.hotGoldRoll then button.hotGoldRoll:Hide() end
             if button.hotBuildUpgrade then button.hotBuildUpgrade:Hide() end
@@ -1062,7 +1249,7 @@ do
                 local buttons = elv.Bags[bag]
                 if buttons then
                     for slot = 1, GetContainerNumSlots(bag) do
-                        mark(buttons[slot], GetContainerItemLink(bag, slot), totals, results)
+                        mark(buttons[slot], bag, slot, totals, results)
                     end
                 end
             end
@@ -1076,7 +1263,7 @@ do
                 if bag >= 0 and bag <= NUM_BAG_SLOTS then
                     for index = 1, GetContainerNumSlots(bag) do
                         local button = _G[name .. "Item" .. index]
-                        if button then mark(button, GetContainerItemLink(bag, button:GetID()), totals, results) end
+                        if button then mark(button, bag, button:GetID(), totals, results) end
                     end
                 end
             end
@@ -1123,7 +1310,7 @@ readAltRanges = function(tip)
             local isDps = prefix:lower():find("damage per second", 1, true)
             if value then
                 local bonus = suffix:match("^%s*%+%s*(%d+%.?%d*)")
-                if bonus and (isDps or value > high) then
+                if bonus then
                     baseValue = tonumber(string.format("%.1f", value - tonumber(bonus)))
                 end
             end
