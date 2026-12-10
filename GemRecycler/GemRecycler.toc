@@ -1,0 +1,9 @@
+## Interface: 30300
+## Title: Gem Recycler
+## Notes: Recycle gems one key press at a time, and a bigger trade skill window with gem extras for Jewelcrafting.
+## Author: Christopher
+## Version: 1.4.1
+## SavedVariablesPerCharacter: GemRecyclerCharDB
+GemRecycler.lua
+JewelWindow.lua
+Info.lua
