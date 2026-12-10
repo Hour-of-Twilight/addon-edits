@@ -17,13 +17,28 @@ local function itemKey(value)
     if name and #name>0 and #name<=100 and not name:find("[~|%c]") then return value end
     return number(value,2147483647)
 end
+local maxAlternatives=3
 local function decode(data)
     if type(data)~="string" or #data>240 then return end
+    local wanted,qty,rest=data:match("^L~([^~]+)~(%d+)(.*)$")
+    if wanted then
+        wanted,qty=itemKey(wanted),number(qty,9999)
+        if not wanted or not qty then return end
+        local alternatives={}
+        while rest~="" do
+            local id,count,tail=rest:match("^~([^~]+)~(%d+)(.*)$")
+            id,count=itemKey(id),number(count,9999)
+            if not id or not count or #alternatives>=maxAlternatives then return end
+            alternatives[#alternatives+1]={id,count}
+            rest=tail
+        end
+        return {wanted=wanted,qty=qty,alternatives=alternatives}
+    end
     local a,b,c,d=data:match("^O:(%d+):(%d+):(%d+):(%d+)$")
     if not a then a,b,c,d=data:match("^N~([^~]+)~(%d+)~([^~]+)~(%d+)$") end
     a,c=itemKey(a),itemKey(c)
     b,d=number(b,9999),number(d,9999)
-    if a and b and c and d then return {a,b,c,d} end
+    if a and b and c and d then return {wanted=c,qty=d,alternatives={{a,b}}} end
 end
 local function marketInfo(key)
     local name=codexName(key)
@@ -275,12 +290,10 @@ sectionBox(26,42,110,134)
 sectionBox(146,42,282,134)
 sectionBox(442,42,292,134)
 label(38,52,"My offers")
-label(160,54,"Offering","GameFontNormalLarge")
-label(456,54,"Wanted in return","GameFontNormalLarge")
-local function itemFields(x)
-    label(x,82,"Item","GameFontHighlightSmall")
-    label(x+204,82,"Qty","GameFontHighlightSmall")
-    local e, qty = field(x,99,194), field(x+204,99,49)
+label(160,54,"Offer alternatives","GameFontNormalLarge")
+label(456,54,"Wanted item","GameFontNormalLarge")
+local function itemFields(x,y,width,qtyX,qtyWidth)
+    local e, qty = field(x,y,width), field(qtyX,y,qtyWidth)
     qty:SetJustifyH("CENTER")
     qty:SetNumeric(true)
     qty:SetMaxLetters(4)
@@ -291,8 +304,16 @@ local function itemFields(x)
     end)
     return e,qty
 end
-local give,giveQty = itemFields(160)
-local want,wantQty = itemFields(456)
+label(160,73,"Item (optional)","GameFontHighlightSmall")
+label(315,73,"Qty","GameFontHighlightSmall")
+local giveFields={}
+for i=1,maxAlternatives do
+    local item,qty=itemFields(160,88+(i-1)*27,148,315,38)
+    giveFields[i]={item=item,qty=qty}
+end
+label(456,82,"Item","GameFontHighlightSmall")
+label(660,82,"Qty","GameFontHighlightSmall")
+local want,wantQty = itemFields(456,99,194,660,49)
 
 local status = label(38,400,"","GameFontHighlightSmall")
 local function itemID(e)
@@ -301,15 +322,46 @@ local function itemID(e)
     return number(s:match("item:(%d+)") or s:match("^%s*(%d+)%s*$"),2147483647)
 end
 button(603,392,130,"Save Offer",function()
-    local a,c = itemID(give),itemID(want)
-    local b,d = number(giveQty:GetText(),9999),number(wantQty:GetText(),9999)
-    if not (a and b and c and d) then status:SetText("Choose both items and enter a quantity from 1 to 9999 for each.") return end
-    if codexName(a) or codexName(c) then
-        offers()[selectedSlot]=table.concat({"N",a,b,c,d},"~")
-    else offers()[selectedSlot]=string.format("O:%d:%d:%d:%d",a,b,c,d) end
+    local wanted,qty=itemID(want),number(wantQty:GetText(),9999)
+    if not wanted or not qty then
+        status:SetText("Choose a wanted item and enter a quantity from 1 to 9999.")
+        return
+    end
+    local alternatives={}
+    for i,fields in ipairs(giveFields) do
+        if fields.item:GetText():find("%S") then
+            local id,count=itemID(fields.item),number(fields.qty:GetText(),9999)
+            if not id or not count then
+                status:SetText("Check the offered item and quantity in row "..i..".")
+                return
+            end
+            alternatives[#alternatives+1]={id,count}
+        end
+    end
+    local payload
+    if #alternatives==1 then
+        local id,count=unpack(alternatives[1])
+        if codexName(id) or codexName(wanted) then
+            payload=table.concat({"N",id,count,wanted,qty},"~")
+        else
+            payload=string.format("O:%d:%d:%d:%d",id,count,wanted,qty)
+        end
+    else
+        local parts={"L",wanted,qty}
+        for _,option in ipairs(alternatives) do
+            parts[#parts+1]=option[1]
+            parts[#parts+1]=option[2]
+        end
+        payload=table.concat(parts,"~")
+    end
+    if #payload>240 then
+        status:SetText("Listing too long. Use fewer alternatives or item links.")
+        return
+    end
+    offers()[selectedSlot]=payload
     share(selectedSlot)
     refresh()
-    status:SetText("Your offer has been saved.")
+    status:SetText(#alternatives==0 and "Your wanted listing has been saved." or "Your offer has been saved.")
 end)
 local loadSlot
 local function withdrawOffer(slot)
@@ -431,17 +483,22 @@ loadSlot=function(slot)
     end
     picker:Hide()
     status:SetText("")
+    for i,fields in ipairs(giveFields) do
+        local option=v and v.alternatives[i]
+        if option then
+            showSelection(fields.item,option[1])
+        else
+            fields.item.selectedName,fields.item.selectedID=nil,nil
+            fields.item:SetText("")
+        end
+        fields.qty:SetText(option and option[2] or "1")
+    end
     if v then
-        showSelection(give,v[1])
-        giveQty:SetText(v[2])
-        showSelection(want,v[3])
-        wantQty:SetText(v[4])
+        showSelection(want,v.wanted)
+        wantQty:SetText(v.qty)
     else
-        give.selectedName,give.selectedID=nil,nil
         want.selectedName,want.selectedID=nil,nil
-        give:SetText("")
         want:SetText("")
-        giveQty:SetText("1")
         wantQty:SetText("1")
     end
 end
@@ -641,7 +698,10 @@ local function loadChoices()
             if link then add(tonumber(link:match("item:(%d+)")),link) end
         end
     end
-    for _,entry in pairs(received) do add(entry.offer[1]) add(entry.offer[3]) end
+    for _,entry in pairs(received) do
+        add(entry.offer.wanted)
+        for _,option in ipairs(entry.offer.alternatives) do add(option[1]) end
+    end
 end
 parent=picker
 local catalogBackground=picker:CreateTexture(nil,"BACKGROUND")
@@ -765,12 +825,15 @@ picker:SetScript("OnEvent",function(self)
     end
 end)
 parent=editor
-local function pickerButton(box,x,caption)
-    local b=button(x,136,182,caption,function() openPicker(box) end)
+local function pickerButton(box,x,y,width,caption)
+    local b=button(x,y,width,caption,function() openPicker(box) end)
     pickerButtons[box]=b
 end
-pickerButton(give,160,"Choose offered item")
-pickerButton(want,456,"Choose wanted item")
+for i,fields in ipairs(giveFields) do
+    pickerButton(fields.item,360,88+(i-1)*27,57,"Choose")
+end
+pickerButton(want,456,136,182,"Choose wanted item")
+label(456,161,"Leave offers blank to list a wanted item.","GameFontHighlightSmall")
 picker:HookScript("OnShow",markPickerTarget)
 picker:HookScript("OnHide",markPickerTarget)
 parent=browse
@@ -861,7 +924,8 @@ for i=1,perPage do
     remove:SetHeight(26)
     remove:Hide()
     rows[i]={give=itemCell(57,y,143),want=itemCell(325,y,170),seller=cell(570,y,83),
-        arrow=artwork(browse,"Exchange",265,y+9,24,18),whisper=whisper,remove=remove}
+        arrow=artwork(browse,"Exchange",265,y+9,24,18),
+        option=cell(253,y,64),whisper=whisper,remove=remove}
 end
 local prev=button(285,443,77,"Previous",function() offset=math.max(0,offset-perPage) refresh() end)
 local nextPage=button(429,443,77,"Next",function() offset=offset+perPage refresh() end)
@@ -874,36 +938,48 @@ refresh=function()
     local query=search:GetText():lower()
     local function collect(owner,v,slot)
         if not v then return end
-        local name=marketInfo(v[1])
-        local wanted=marketInfo(v[3])
-        if not name then missingNames[v[1]]=true end
-        if not wanted then missingNames[v[3]]=true end
-        if activeFilter then
-            local name,_,quality,_,_,kind,subtype=marketInfo(v[1])
-            if categoryOf(v[1],name,kind,subtype,quality)~=activeFilter then return end
+        local wanted=marketInfo(v.wanted)
+        if not wanted then missingNames[v.wanted]=true end
+        local function collectOption(id,qty,index)
+            local filterID=id or v.wanted
+            local name,_,quality,_,_,kind,subtype=marketInfo(filterID)
+            if not name then missingNames[filterID]=true end
+            if activeFilter and categoryOf(filterID,name,kind,subtype,quality)~=activeFilter then return end
+            local terms=table.concat({name or "",wanted or "",owner,filterID,v.wanted,id and "" or "wanted"}," "):lower()
+            if terms:find(query,1,true) then
+                local sortName=#v.alternatives>1 and wanted or name
+                entries[#entries+1]={owner=owner,slot=slot,name=sortName or "",id=id,qty=qty,listing=v,index=index}
+            end
         end
-        name=name or ""
-        wanted=wanted or ""
-        local terms=table.concat({name,wanted,owner,v[1],v[3]}," "):lower()
-        if terms:find(query,1,true) then
-            entries[#entries+1]={owner=owner,offer=v,name=name,slot=slot}
+        if #v.alternatives==0 then
+            collectOption(nil,nil,0)
+        else
+            for i,option in ipairs(v.alternatives) do collectOption(option[1],option[2],i) end
         end
     end
     local me=UnitName("player")
     for slot=1,slotCount do collect(me,decode(offers()[slot]),slot) end
     for _,entry in pairs(received) do collect(entry.owner,entry.offer,entry.slot) end
     table.sort(entries,function(a,b)
-        if a.name==b.name and a.owner==b.owner then return a.slot<b.slot end
+        if a.name==b.name and a.owner==b.owner then
+            if a.slot==b.slot then return a.index<b.index end
+            return a.slot<b.slot
+        end
         if a.name==b.name then return a.owner<b.owner end
         return a.name<b.name
     end)
     offset=math.min(offset,math.max(0,math.floor((#entries-1)/perPage)*perPage))
     for i,row in ipairs(rows) do
         local entry=entries[offset+i]
-        local v=entry and entry.offer
-        displayItem(row.give,v and v[1],v and v[2])
-        displayItem(row.want,v and v[3],v and v[4])
-        if entry then row.arrow:Show() else row.arrow:Hide() end
+        local v=entry and entry.listing
+        displayItem(row.give,entry and entry.id,entry and entry.qty)
+        displayItem(row.want,v and v.wanted,v and v.qty)
+        if entry and not entry.id then
+            row.give.text:SetText("Wanted - whisper to negotiate")
+            row.give.text:SetTextColor(1,0.82,0.25)
+        end
+        if entry and #v.alternatives==1 then row.arrow:Show() else row.arrow:Hide() end
+        row.option:SetText(entry and #v.alternatives>1 and ("Alt "..entry.index.."/"..#v.alternatives) or "")
         row.seller:SetText(entry and entry.owner or "")
         row.whisper.owner=entry and entry.owner
         if entry and entry.owner~=me then row.whisper:Show() else row.whisper:Hide() end
