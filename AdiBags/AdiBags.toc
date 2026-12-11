@@ -1,14 +1,13 @@
-world of warcraft addon data
 ## Interface: 30300
-## X-GitHub-Repository: Sattva-108/AdiBags-WoTLK-3.3.5
-## X-GitHub-Project-Homepage: https://github.com/Sattva-108/AdiBags-WoTLK-3.3.5
+## X-GitHub-Repository: Bengele2/addon-edits
+## X-GitHub-Project-Homepage: https://github.com/Bengele2/addon-edits
 ## X-GitHub-Project-Licence: MIT
-## X-GitHub-Project-Issues: https://github.com/Sattva-108/AdiBags-WoTLK-3.3.5/issues
-## X-GitHub-Project-Download: https://github.com/Sattva-108/AdiBags-WoTLK-3.3.5/archive/refs/heads/main.zip
+## X-GitHub-Project-Issues: https://github.com/Bengele2/addon-edits/issues
+## X-GitHub-Project-Download: https://github.com/Bengele2/addon-edits/archive/refs/heads/master.zip
 
 ## Title: AdiBags
-## Notes: Adirelle's bag addon.
-## Author: Adirelle, backported to 3.3.5 by Sattva#7238 - discord
+## Notes: AdiBags backport with improved UI and features for WoW 3.3.5.
+## Author: bengel2
 ## Version: 3.3.5
 ## SavedVariables: AdiBagsDB
 ## OptionalDeps: LibStub, CallbackHandler-1.0, Ace3, LibBabble-Inventory-3.0, AdiDebug, LibSharedMedia-3.0, Scrap, BrainDead, ProfessionsVault, Masque
