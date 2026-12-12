@@ -91,6 +91,9 @@ function mod:OnDisable()
 			bag.button:Hide()
 		end
 	end
+	for _, glow in pairs(glows) do
+		glow:Hide()
+	end
 	addon.filterProto.OnDisable(self)
 end
 

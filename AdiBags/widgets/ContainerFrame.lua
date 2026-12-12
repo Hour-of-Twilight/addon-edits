@@ -724,6 +724,7 @@ function containerProto:OnHide()
 	containerParentProto.OnHide(self)
 	PlaySound(self.isBank and "igMainMenuClose" or "igBackPackClose")
 	self:PauseUpdates()
+	self.filtersChanged = true
 	self:UnregisterAllEvents()
 	self:UnregisterAllMessages()
 	self:UnregisterAllBuckets()
