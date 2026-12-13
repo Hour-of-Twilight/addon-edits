@@ -1077,6 +1077,10 @@ loadedFrame:SetScript("OnEvent", function(self, event, addon)
   else
     local callback
     if(event == "PLAYER_ENTERING_WORLD") then
+      -- HoT keeps talent caches across world transitions; refresh the active loadout on login.
+      if type(GetActiveTalentLoadout) == "function" and type(CustomRequestTalentLoadouts) == "function" then
+        CustomRequestTalentLoadouts()
+      end
       -- Schedule events that need to be handled some time after login
       local now = GetTime()
       callback = function()
@@ -1375,6 +1379,13 @@ if Private.IS_HOT then
   loadFrame:RegisterEvent("HOT_TALENT_LEARN_RESPONSE");
   loadFrame:RegisterEvent("HOT_TALENT_RESET");
   loadFrame:RegisterEvent("HOT_TALENT_LEARNT_UPDATE");
+end
+
+if type(GetActiveTalentLoadout) == "function" then
+  loadFrame:RegisterEvent("HOT_TALENT_LOADOUTS");
+  loadFrame:RegisterEvent("HOT_TALENT_LOADOUT_RESULT");
+  loadFrame:RegisterEvent("HOT_TALENT_LEARNT_UPDATE");
+  loadFrame:RegisterEvent("HOT_TALENT_SMALL_CACHE");
 end
 
 function Private.RegisterLoadEvents()
