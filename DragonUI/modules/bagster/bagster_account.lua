@@ -236,11 +236,15 @@ do
         p.numTabs = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         p.numTabs:SetPoint("TOP", text, "BOTTOM", 0, -2)
 
-        p.cost = p:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        p.cost:SetPoint("TOPRIGHT", p.numTabs, "BOTTOM", -30, -14)
+        -- cost, currency, amount and button sit in one row, centred by UpdateBuyPanel
+        p.row = CreateFrame("Frame", nil, p)
+        p.row:SetHeight(21)
+        p.row:SetPoint("TOP", p.numTabs, "BOTTOM", 0, -10)
+        p.cost = p.row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        p.cost:SetPoint("LEFT", p.row, "LEFT", 0, 0)
         p.cost:SetText(COSTS_LABEL)
 
-        p.icon = CreateFrame("Button", nil, p)
+        p.icon = CreateFrame("Button", nil, p.row)
         p.icon:SetSize(14, 14)
         p.icon:SetPoint("LEFT", p.cost, "RIGHT", 6, 0)
         p.icon.texture = p.icon:CreateTexture(nil, "ARTWORK")
@@ -248,10 +252,10 @@ do
         p.icon:SetScript("OnEnter", function(b) AccountBankCurrency_OnEnter(b, "tab") end)
         p.icon:SetScript("OnLeave", GameTooltip_Hide)
 
-        p.amount = p:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        p.amount = p.row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
         p.amount:SetPoint("LEFT", p.icon, "RIGHT", 4, 0)
 
-        p.button = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+        p.button = CreateFrame("Button", nil, p.row, "UIPanelButtonTemplate")
         p.button:SetSize(124, 21)
         p.button:SetPoint("LEFT", p.amount, "RIGHT", 12, 0)
         p.button:SetText(BANKSLOTPURCHASE)
@@ -383,6 +387,7 @@ do
         p.numTabs:SetText(format(ACCOUNT_BANK_TABS_PURCHASED or "Number of tabs purchased: %d/%d", numTabs, maxTabs))
         p.icon.texture:SetTexture(CurrencyIcon(tabItem))
         p.amount:SetText(tabCost)
+        p.row:SetWidth(p.cost:GetStringWidth() + 6 + 14 + 4 + p.amount:GetStringWidth() + 12 + p.button:GetWidth())
         if complete then p.requirement:Hide() else p.requirement:Show() end
         if complete and tabOwned >= tabCost then
             p.amount:SetTextColor(HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
