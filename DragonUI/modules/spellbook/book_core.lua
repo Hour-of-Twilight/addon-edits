@@ -199,6 +199,7 @@ function Book.WindowHidden()
     Book.StopFlashes()
     Book.CloseMenu()
     Book.search:ClearFocus()
+    Book.ForgetSearchTexts() -- HoT: descriptions can change while the book is closed (stats, talents)
     if insideBook(GameTooltip:GetOwner()) then GameTooltip:Hide() end
     Book.ClearMarks()
     Book.SyncLayer()
