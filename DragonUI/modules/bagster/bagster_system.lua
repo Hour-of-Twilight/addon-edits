@@ -239,6 +239,7 @@ local function ApplyBagsterSystem()
     SLASH_DRAGONUI_BAGSTER3 = "/combuctor" -- legacy alias for muscle memory
 
     mod.BagsterModule.applied = true
+    if mod.SetAccountBankTakeover then mod.SetAccountBankTakeover(true) end -- HoT
     if mod.NewItems then mod.NewItems:Refresh() end
 end
 
@@ -294,6 +295,7 @@ local function RestoreBagsterSystem()
 
     mod.BagsterModule.originalStates = {}
     mod.BagsterModule.applied = false
+    if mod.SetAccountBankTakeover then mod.SetAccountBankTakeover(false) end -- HoT
     if mod.NewItems then mod.NewItems:Refresh() end
 end
 
@@ -340,6 +342,13 @@ local function RefreshBagsterFrames()
             item:UpdateBorder()
         end
         mod.guildFrame.itemFrame:RequestLayout()
+    end
+    -- HoT: so does the account bank frame
+    if mod.accountFrame and mod.accountFrame.itemFrame then
+        for _, item in pairs(mod.accountFrame.itemFrame.items) do
+            item:UpdateBorder()
+        end
+        mod.accountFrame.itemFrame:RequestLayout()
     end
 end
 

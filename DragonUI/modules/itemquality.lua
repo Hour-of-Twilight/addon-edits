@@ -419,6 +419,28 @@ local function UpdateGuildBankSlots()
 end
 
 -- ============================================================================
+-- ACCOUNT BANK (HoT)
+-- ============================================================================
+
+-- HoT's AccountBankFrame is laid out like the guild bank: 7 columns of 14, slot ids down each column
+local function UpdateAccountBankSlots()
+    if not IsModuleEnabled() then return end
+    if not AccountBankFrame or not AccountBankFrame:IsShown() or not AccountBank_GetCurrentTab then return end
+
+    local tab = AccountBank_GetCurrentTab()
+    local perColumn = ACCOUNT_BANK_SLOTS_PER_COLUMN or 14
+    for column = 1, ACCOUNT_BANK_COLUMNS or 7 do
+        for index = 1, perColumn do
+            local button = _G["AccountBankColumn" .. column .. "Button" .. index]
+            if button then
+                local _, _, link = GetAccountBankItemInfo(tab, (column - 1) * perColumn + index)
+                SetOverlayQuality(button, GetQualityFromLink(link))
+            end
+        end
+    end
+end
+
+-- ============================================================================
 -- REFRESH ALL
 -- ============================================================================
 
@@ -433,6 +455,7 @@ local function UpdateAllQualityBorders()
         UpdateMerchantItems()
     end
     UpdateGuildBankSlots()
+    UpdateAccountBankSlots()
 end
 
 -- ============================================================================
@@ -541,6 +564,12 @@ local function ApplyItemQualitySystem()
             SetOverlayQuality(button, GetQualityFromLink(link))
         end)
         ItemQualityModule.hooks["BankFrame"] = true
+    end
+
+    -- HoT: account bank; AccountBankFrame is in FrameXML, so it exists by now
+    if not ItemQualityModule.hooks["AccountBank"] and AccountBankFrame_UpdateSlots then
+        hooksecurefunc("AccountBankFrame_UpdateSlots", UpdateAccountBankSlots)
+        ItemQualityModule.hooks["AccountBank"] = true
     end
 
     -- Guild Bank: hook is installed dynamically on GUILDBANKFRAME_OPENED

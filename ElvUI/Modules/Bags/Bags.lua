@@ -1370,7 +1370,10 @@ function B:ContructContainerFrame(name, isBank)
 
 		f:SetScript("OnShow", B.RefreshSearch)
 		f:SetScript("OnHide", function()
-			CloseBankFrame()
+			-- HoT: the account bank shares the banker session; ending it would close the account bank too
+			if not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
+				CloseBankFrame()
+			end
 
 			if E.db.bags.clearSearchOnClose then
 				B.ResetAndClear(f.editBox)
@@ -1649,6 +1652,22 @@ function B:UpdateAccountBankButton()
 	f.editBox:Point("RIGHT", enabled and f.accountBankButton or f.purchaseBagButton, "LEFT", -5, 0)
 end
 
+-- HoT: the account bank sits at the Bank Mover like the bank. Its skinned backdrop is inset 11 left,
+-- 12 top and 8 bottom (Skins/Blizzard/AccountBank.lua), so offset by that to line the backdrop up.
+local ACCOUNT_BANK_INSETS = {
+	TOPLEFT = {-11, 12}, TOPRIGHT = {0, 12}, TOP = {-5.5, 12},
+	BOTTOMLEFT = {-11, -8}, BOTTOMRIGHT = {0, -8}, BOTTOM = {-5.5, -8},
+}
+function B:PositionAccountBank(frame)
+	local mover = ElvUIBankMover
+	if not (frame and mover) then return end
+	local point = mover.POINT or "BOTTOM"
+	local skinned = frame.backdrop ~= nil
+	local inset = skinned and ACCOUNT_BANK_INSETS[point] or nil
+	frame:ClearAllPoints()
+	frame:Point(point, mover, point, inset and inset[1] or 0, inset and inset[2] or 0)
+end
+
 function B:PLAYERBANKBAGSLOTS_CHANGED()
 	B:Layout(true)
 end
@@ -1771,6 +1790,9 @@ function B:PostBagMove()
 	if bagFrame then
 		bagFrame:ClearAllPoints()
 		bagFrame:Point(self.POINT, self)
+	end
+	if self.name == "ElvUIBankMover" and AccountBankFrame and AccountBankFrame:IsShown() then -- HoT
+		B:PositionAccountBank(AccountBankFrame)
 	end
 end
 
@@ -1991,6 +2013,15 @@ function B:Initialize()
 	pcall(B.RegisterEvent, B, "HOT_ITEM_LEVEL_UPDATE", "UpdateAllBagSlots")
 	B:RegisterEvent("BANKFRAME_OPENED", "OpenBank")
 	B:RegisterEvent("HOT_FEATURE_UPDATE", "UpdateAccountBankButton") -- HoT
+	if AccountBankFrame then -- HoT: the account bank takes the bank window's place, as it does for HoT's own
+		-- and opens where the bank does (the Bank Mover), not as a Blizzard UI panel; Escape still closes it
+		UIPanelWindows.AccountBankFrame = nil
+		tinsert(UISpecialFrames, "AccountBankFrame")
+		AccountBankFrame:HookScript("OnShow", function(frame)
+			if B.BankFrame then B.BankFrame:Hide() end
+			B:PositionAccountBank(frame)
+		end)
+	end
 	B:RegisterEvent("BANKFRAME_CLOSED", "CloseBank")
 	B:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
 	B:RegisterEvent("GUILDBANKBAGSLOTS_CHANGED")

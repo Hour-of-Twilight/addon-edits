@@ -471,6 +471,14 @@ do
             f.accountBankButton = CreateFrame("Button", nil, f)
             SetupAccountBankButton(f.accountBankButton)
             f.accountBankButton:SetPoint("RIGHT", _G[f:GetName() .. "BagToggle"], "LEFT", -4, 0)
+            -- the account bank takes the bank window's place, as it does for HoT's own bank window
+            if AccountBankFrame then
+                AccountBankFrame:HookScript("OnShow", function()
+                    -- plain Hide: HideUIPanel here would re-enter the panel manager mid-ShowUIPanel
+                    f.autoShown = nil
+                    f:Hide()
+                end)
+            end
         end
 
         f.itemFrame = mod.ItemFrame:New(f)
@@ -928,7 +936,8 @@ do
         PlaySound("igBackPackClose")
         FrameEvents:Unregister(self)
         if mod.NewItems then mod.NewItems:OnFrameHide(self) end
-        if self:IsBank() and self:AtBank() then
+        -- HoT: the account bank shares the banker session; ending it would close the account bank too
+        if self:IsBank() and self:AtBank() and not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
             CloseBankFrame()
         end
         self:SetPlayer(mod.playerName)

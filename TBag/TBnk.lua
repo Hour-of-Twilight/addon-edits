@@ -1583,3 +1583,10 @@ function Bank.UserDropdown_OnClick(self)
   TBnkFrame.atbank = 0;
   TBnkFrame:UpdateWindow(TBag.REQ_MUST);
 end
+
+-- HoT: the account bank takes the bank window's place, as it does for HoT's own bank window
+if AccountBankFrame then
+  AccountBankFrame:HookScript("OnShow", function()
+    if TBnkFrame then TBnkFrame:Hide() end
+  end)
+end
