@@ -863,6 +863,7 @@ L["Show second page"] = true
 L["Show single page"] = true
 L["Page %d/%d"] = true
 L["No spells match your search"] = true
+L["Search spells"] = true
 L["Rank %d at trainer"] = "(Rank %d at trainer)"
 L["Ranks %d-%d at trainer"] = "(Ranks %d-%d at trainer)"
 L["Available from your class trainer"] = true
