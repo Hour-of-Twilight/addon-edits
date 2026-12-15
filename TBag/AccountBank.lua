@@ -74,7 +74,7 @@ hooksecurefunc("AccountBankFrame_UpdateTabs", LayoutTabs)
 
 -- currencies in the bottom right, as in TBag's windows: the same row, anchored from its right end
 AccountBankTabCurrencyCount:ClearAllPoints()
-AccountBankTabCurrencyCount:SetPoint("RIGHT", bg, "BOTTOMRIGHT", -12, 27) -- level with the middle of the tabs
+AccountBankTabCurrencyCount:SetPoint("RIGHT", bg, "BOTTOMRIGHT", -10, 27) -- level with the middle of the tabs
 AccountBankTabCurrencyIcon:ClearAllPoints()
 AccountBankTabCurrencyIcon:SetPoint("RIGHT", AccountBankTabCurrencyCount, "LEFT", -4, 0)
 AccountBankTabCurrencyLabel:ClearAllPoints()
@@ -93,6 +93,8 @@ AccountBankCloseButton:SetPoint("TOPRIGHT", bg, "TOPRIGHT", 2, 2)
 -- background texture (TBag_ButtonBkgrTemplate) and keeps its slot border, both sized to TBag's numbers, and
 -- TBag:SetRarityColor colours them. Sizes follow the TBag bank window's button size setting.
 local SECTION_GAP = 8
+local PAD = 10 -- between the border and the slots, tabs and currencies on every side
+local BG_LEFT, BG_RIGHT = 12, 6 -- the backdrop's inset in HoT's window
 
 for column = 1, COLUMNS do
 	local name = "AccountBankColumn"..column
@@ -152,9 +154,11 @@ local function Layout()
 		lock:SetPoint("BOTTOMRIGHT", _G[name.."Button"..SLOTS], "BOTTOMRIGHT", pad, -pad)
 	end
 
-	-- the window fits the grid: slots from 37 in and 73 down, 10 below them for the tab row
+	-- the window fits the grid, PAD from the border; the first slot sits 7 in from its column
+	AccountBankColumn1:SetPoint("TOPLEFT", frame, "TOPLEFT", BG_LEFT + PAD - 7, -70)
 	local rows = SLOTS / 2
-	frame:SetWidth(37 + COLUMNS * step * 2 + (COLUMNS - 1) * SECTION_GAP + 22)
+	local gridWidth = (COLUMNS - 1) * (step * 2 + SECTION_GAP) + step + size
+	frame:SetWidth(BG_LEFT + PAD + gridWidth + PAD + BG_RIGHT)
 	frame:SetHeight(73 + rows * step + 10 + 52)
 end
 Layout()
