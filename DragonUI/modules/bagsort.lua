@@ -1582,6 +1582,12 @@ local function AttachBagsterButtons(frame, sortRef, clearRef, sortFunc, sortBtnN
     clearBtn:ClearAllPoints()
     clearBtn:SetPoint("RIGHT", sortBtn, "LEFT", -4, 0)
 
+    -- HoT: the bank's Account Bank button goes left of these
+    if frame.accountBankButton then
+        frame.accountBankButton:ClearAllPoints()
+        frame.accountBankButton:SetPoint("RIGHT", clearBtn, "LEFT", -6, 0)
+    end
+
     -- Search box is fixed-width on the left; nothing to shrink anymore
 
     sortBtn:Show()

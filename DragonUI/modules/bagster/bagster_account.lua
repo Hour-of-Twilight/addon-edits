@@ -482,6 +482,9 @@ do
     function AccountFrame:New()
         local name = "DragonUI_BagsterFrame4"
         local f = self:Bind(CreateFrame("Frame", name, UIParent))
+        -- set before any child exists: children then all sit above the bank window's (same strata), so one
+        -- window covers the other instead of their slots and buttons interleaving
+        f:SetFrameLevel(40)
         f.sets = mod.DB.account
         f:SetSize(f.sets.w or 640, f.sets.h or 420)
         f:SetResizable(true)
@@ -549,6 +552,10 @@ do
 
         tinsert(UISpecialFrames, name)
         mod.BagsterSkinFrame(f)
+        -- the skin pins its background to frame level 0, under the bank window's slots; keep it under this one only
+        if f._BagSkin_NineSlice and f._BagSkin_NineSlice.Bg then
+            f._BagSkin_NineSlice.Bg:SetFrameLevel(f:GetFrameLevel() - 1)
+        end
         f.title:SetText(ACCOUNT_BANK_TITLE or "Account Bank")
 
         local skinnedIcon = _G[name .. "IconButton"]

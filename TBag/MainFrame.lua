@@ -106,6 +106,7 @@ function MainFrame:OnHide()
   end
   TBag:UpdateButtonHighlights()
 
+  if self == TBnkFrame and TBag.Bank.SetBankFrameProxy then TBag.Bank.SetBankFrameProxy(false) end -- HoT
   -- HoT: the account bank shares the banker session; ending it would close the account bank too
   if self.atbank and self.atbank == 1 and not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
     self.atbank = 0
@@ -118,6 +119,7 @@ end
 
 function MainFrame:OnShow()
   PlaySound("igBackPackOpen")
+  if self == TBnkFrame and TBag.Bank.SetBankFrameProxy then TBag.Bank.SetBankFrameProxy(true) end -- HoT
 
   -- Always default to the current player
   self:SetPlayer(TBag.PLAYERID)

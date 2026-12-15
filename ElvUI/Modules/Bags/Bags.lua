@@ -1360,16 +1360,17 @@ function B:ContructContainerFrame(name, isBank)
 		f.accountBankButton.ttText2 = ACCOUNT_BANK_ONLY_UNBOUND
 		f.accountBankButton:SetScript("OnEnter", B.Tooltip_Show)
 		f.accountBankButton:SetScript("OnLeave", GameTooltip_Hide)
-		f.accountBankButton:SetScript("OnClick", function()
-			if type(OpenAccountBank) == "function" then
-				AccountBankFrame.fromBankFrame = true -- else HoT hides BankFrame, which closes the bank
-				OpenAccountBank()
-			end
-		end)
+		f.accountBankButton:SetScript("OnClick", B.ToggleAccountBank)
 		f.accountBankButton:Hide()
 
-		f:SetScript("OnShow", B.RefreshSearch)
+		f:SetScript("OnShow", function(frame)
+			B.SetBankFrameProxy(true) -- HoT
+			B:RepositionAccountBank()
+			B.RefreshSearch(frame)
+		end)
 		f:SetScript("OnHide", function()
+			B.SetBankFrameProxy(false) -- HoT
+			B:RepositionAccountBank()
 			-- HoT: the account bank shares the banker session; ending it would close the account bank too
 			if not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
 				CloseBankFrame()
@@ -1658,14 +1659,62 @@ local ACCOUNT_BANK_INSETS = {
 	TOPLEFT = {-11, 12}, TOPRIGHT = {0, 12}, TOP = {-5.5, 12},
 	BOTTOMLEFT = {-11, -8}, BOTTOMRIGHT = {0, -8}, BOTTOM = {-5.5, -8},
 }
+-- With the bank open too, it sits beside the bank, on the side towards the middle of the screen.
 function B:PositionAccountBank(frame)
 	local mover = ElvUIBankMover
 	if not (frame and mover) then return end
 	local point = mover.POINT or "BOTTOM"
 	local skinned = frame.backdrop ~= nil
-	local inset = skinned and ACCOUNT_BANK_INSETS[point] or nil
 	frame:ClearAllPoints()
-	frame:Point(point, mover, point, inset and inset[1] or 0, inset and inset[2] or 0)
+
+	local bank = B.BankFrame
+	if bank and bank:IsShown() then
+		local v = point:find("TOP") and "TOP" or "BOTTOM"
+		local right = point:find("RIGHT") ~= nil
+		local from, to = v..(right and "RIGHT" or "LEFT"), v..(right and "LEFT" or "RIGHT")
+		local inset = skinned and ACCOUNT_BANK_INSETS[from] or {0, 0}
+		frame:Point(from, bank, to, (right and -4 or 4) + inset[1], inset[2])
+		return
+	end
+
+	local inset = skinned and ACCOUNT_BANK_INSETS[point] or {0, 0}
+	frame:Point(point, mover, point, inset[1], inset[2])
+end
+
+function B:RepositionAccountBank()
+	if AccountBankFrame and AccountBankFrame:IsShown() and not UIPanelWindows.AccountBankFrame then
+		B:PositionAccountBank(AccountBankFrame)
+	end
+end
+
+-- HoT: HoT"s account bank ends the banker visit when it closes, unless BankFrame is shown. This addon hides
+-- BankFrame, so it is kept shown (off screen) while the addon"s bank window is: then closing the account bank
+-- leaves the bank open, as with HoT"s own bank window.
+function B.SetBankFrameProxy(shown)
+	if not AccountBankFrame then return end
+	if shown then
+		if not BankFrame:IsShown() then
+			BankFrame.hotProxy = true
+			BankFrame:ClearAllPoints()
+			BankFrame:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", -4000, 0)
+			BankFrame:SetAlpha(0)
+			BankFrame:Show()
+		end
+	elseif BankFrame.hotProxy then
+		BankFrame.hotProxy = nil
+		BankFrame:Hide() -- HoT: ends the visit unless the account bank is open
+		BankFrame:SetAlpha(1)
+	end
+end
+
+-- the Account Bank button opens and closes it
+function B.ToggleAccountBank()
+	if AccountBankFrame:IsShown() then
+		if UIPanelWindows.AccountBankFrame then HideUIPanel(AccountBankFrame) else AccountBankFrame:Hide() end
+	elseif type(OpenAccountBank) == "function" then
+		AccountBankFrame.fromBankFrame = true -- else HoT hides the bank window, as for the banker"s menu option
+		OpenAccountBank()
+	end
 end
 
 function B:PLAYERBANKBAGSLOTS_CHANGED()
@@ -2013,12 +2062,13 @@ function B:Initialize()
 	pcall(B.RegisterEvent, B, "HOT_ITEM_LEVEL_UPDATE", "UpdateAllBagSlots")
 	B:RegisterEvent("BANKFRAME_OPENED", "OpenBank")
 	B:RegisterEvent("HOT_FEATURE_UPDATE", "UpdateAccountBankButton") -- HoT
-	if AccountBankFrame then -- HoT: the account bank takes the bank window's place, as it does for HoT's own
-		-- and opens where the bank does (the Bank Mover), not as a Blizzard UI panel; Escape still closes it
+	if AccountBankFrame then -- HoT: the account bank opens where the bank does (the Bank Mover, or beside an
+		-- open bank), not as a Blizzard UI panel; Escape still closes it. Opened from the banker's menu, it takes
+		-- the bank window's place, as in HoT's own UI; opened from the bank window, both stay open.
 		UIPanelWindows.AccountBankFrame = nil
 		tinsert(UISpecialFrames, "AccountBankFrame")
 		AccountBankFrame:HookScript("OnShow", function(frame)
-			if B.BankFrame then B.BankFrame:Hide() end
+			if B.BankFrame and not frame.fromBankFrame then B.BankFrame:Hide() end
 			B:PositionAccountBank(frame)
 		end)
 	end
