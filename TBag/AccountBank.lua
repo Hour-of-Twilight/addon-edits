@@ -48,21 +48,26 @@ frame:SetScript("OnDragStop", function(f)
 	f:SetUserPlaced(true)
 end)
 
--- tabs inside the border, where TBag's windows keep their bag buttons: one row in the bottom left corner,
--- growing right as tabs are bought
+-- tabs inside the border, where TBag's windows keep their bag buttons: a row under the slots, each tab under a
+-- slot column and sized like the slots (tab N under column N, counting across sections)
+local Sizes
 local function LayoutTabs()
-	local prev
+	local size, _, bkgrSize = Sizes()
 	for i = 1, ACCOUNT_BANK_TAB_BUTTONS or 6 do
 		local tab = _G["AccountBankTab"..i]
-		if tab:IsShown() then
-			tab:ClearAllPoints()
-			if prev then
-				tab:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 0, 0)
-			else
-				tab:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT", 8, 2) -- its button sits 2 in and 8 up: 10 from the edges
-			end
-			prev = tab
+		local button = _G["AccountBankTab"..i.."Button"]
+		local section, right = math.ceil(i / 2), (i % 2 == 0)
+		-- the bottom slot of that column: Button7 (left half) or Button14 (right half)
+		local slot = _G["AccountBankColumn"..section.."Button"..(right and SLOTS or SLOTS / 2)]
+		button:SetWidth(size)
+		button:SetHeight(size)
+		local normal = _G[button:GetName().."NormalTexture"]
+		if normal then
+			normal:SetWidth(bkgrSize)
+			normal:SetHeight(bkgrSize)
 		end
+		tab:ClearAllPoints()
+		tab:SetPoint("TOPLEFT", slot, "BOTTOMLEFT", -2, -12 + 8) -- the tab's button sits 2 in and 8 down
 	end
 end
 hooksecurefunc("AccountBankFrame_UpdateTabs", LayoutTabs)
@@ -99,7 +104,7 @@ for column = 1, COLUMNS do
 	end
 end
 
-local function Sizes()
+function Sizes()
 	local bank = TBnkFrame
 	local size = bank and bank.BF_WIDTH or 34
 	local pad = bank and bank.BF_X_PAD or 1
@@ -153,6 +158,7 @@ local function Layout()
 	frame:SetHeight(73 + rows * step + 10 + 52)
 end
 Layout()
+LayoutTabs()
 
 local function Settings()
 	return TBnkFrame and TBnkFrame.cfg
@@ -171,6 +177,7 @@ end)
 
 frame:HookScript("OnShow", function()
 	Layout() -- TBag's button size may have changed
+	LayoutTabs()
 	local cfg = Settings()
 	if cfg then
 		TBag:ColorFrame(cfg, bg, TBag.MAIN_BAR)
