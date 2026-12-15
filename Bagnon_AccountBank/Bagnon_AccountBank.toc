@@ -1,0 +1,6 @@
+## Interface: 30300
+## Title: Bagnon Account Bank
+## Notes: Hour of Twilight's account bank in a Bagnon window
+## RequiredDeps: Bagnon
+main.lua
+components.xml

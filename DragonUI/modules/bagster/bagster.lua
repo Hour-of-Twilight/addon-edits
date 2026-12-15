@@ -323,6 +323,10 @@ local defaults = {
         position = { "LEFT", nil, "LEFT", 24, 0 },
         w = 512,
         h = 512
+    },
+    account = { -- HoT: account bank
+        w = 640,
+        h = 420
     }
 }
 
@@ -410,6 +414,12 @@ local function SetupDatabase()
             else
                 DB.guild[k] = v
             end
+        end
+    end
+    if not DB.account then -- HoT: account bank
+        DB.account = {}
+        for k, v in pairs(defaults.account) do
+            DB.account[k] = v
         end
     end
     if not DB.inventory.sets then DB.inventory.sets = {} end

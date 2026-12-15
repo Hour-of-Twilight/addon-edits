@@ -136,6 +136,12 @@ E.Options.args.skins = {
 					name = L["GUILD_BANK"],
 					desc = L["TOGGLESKIN_DESC"]
 				},
+				abank = { -- HoT: account bank
+					type = "toggle",
+					name = ACCOUNT_BANK_TITLE or "Account Bank",
+					desc = L["TOGGLESKIN_DESC"],
+					hidden = function() return not AccountBankFrame end
+				},
 				gossip = {
 					type = "toggle",
 					name = L["Gossip Frame"],

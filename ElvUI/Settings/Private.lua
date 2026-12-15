@@ -75,6 +75,7 @@ V.skins = {
 		dressingroom = true,
 		friends = true,
 		gbank = true,
+		abank = true, -- HoT: account bank
 		glyph = true,
 		gmchat = true,
 		gossip = true,

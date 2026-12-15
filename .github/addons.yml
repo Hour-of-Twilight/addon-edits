@@ -36,6 +36,7 @@ addons:
     hotMcp: 0.4.1
     folders:
       - Bagnon
+      - Bagnon_AccountBank
       - Bagnon_Config
       - Bagnon_Forever
       - Bagnon_GuildBank

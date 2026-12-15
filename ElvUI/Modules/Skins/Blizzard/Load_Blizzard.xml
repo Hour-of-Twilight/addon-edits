@@ -1,4 +1,5 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Script file="AccountBank.lua"/>
 	<Script file="Achievement.lua"/>
 	<Script file="Alerts.lua"/>
 	<Script file="Arena.lua"/>
