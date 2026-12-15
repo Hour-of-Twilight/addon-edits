@@ -36,6 +36,37 @@ for i = 1, ACCOUNT_BANK_TAB_BUTTONS or 6 do
 	end
 end
 
+-- like TBag's windows: a free window you can drag (position kept by the client), not a Blizzard UI panel;
+-- Escape still closes it
+UIPanelWindows.AccountBankFrame = nil
+tinsert(UISpecialFrames, "AccountBankFrame")
+frame:SetMovable(true)
+frame:SetClampedToScreen(true)
+frame:RegisterForDrag("LeftButton")
+frame:SetScript("OnDragStart", function(f) f:StartMoving() end)
+frame:SetScript("OnDragStop", function(f)
+	f:StopMovingOrSizing()
+	f:SetUserPlaced(true)
+end)
+
+-- tabs inside the border: one row in the bottom right corner, left to right, growing left as tabs are bought
+local function LayoutTabs()
+	local last
+	for i = ACCOUNT_BANK_TAB_BUTTONS or 6, 1, -1 do
+		local tab = _G["AccountBankTab"..i]
+		if tab:IsShown() then
+			tab:ClearAllPoints()
+			if last then
+				tab:SetPoint("BOTTOMRIGHT", last, "BOTTOMLEFT", 0, 0)
+			else
+				tab:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -2, -2) -- tab button sits 4 in and 8 up
+			end
+			last = tab
+		end
+	end
+end
+hooksecurefunc("AccountBankFrame_UpdateTabs", LayoutTabs)
+
 AccountBankCloseButton:ClearAllPoints()
 AccountBankCloseButton:SetPoint("TOPRIGHT", bg, "TOPRIGHT", 2, 2)
 
