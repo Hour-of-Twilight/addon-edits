@@ -49,23 +49,38 @@ frame:SetScript("OnDragStop", function(f)
 	f:SetUserPlaced(true)
 end)
 
--- tabs inside the border: one row in the bottom right corner, left to right, growing left as tabs are bought
+-- tabs inside the border, where TBag's windows keep their bag buttons: one row in the bottom left corner,
+-- growing right as tabs are bought
 local function LayoutTabs()
-	local last
-	for i = ACCOUNT_BANK_TAB_BUTTONS or 6, 1, -1 do
+	local prev
+	for i = 1, ACCOUNT_BANK_TAB_BUTTONS or 6 do
 		local tab = _G["AccountBankTab"..i]
 		if tab:IsShown() then
 			tab:ClearAllPoints()
-			if last then
-				tab:SetPoint("BOTTOMRIGHT", last, "BOTTOMLEFT", 0, 0)
+			if prev then
+				tab:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 0, 0)
 			else
-				tab:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -2, -2) -- tab button sits 4 in and 8 up
+				tab:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT", 4, -2) -- tab button sits 2 in and 8 up
 			end
-			last = tab
+			prev = tab
 		end
 	end
 end
 hooksecurefunc("AccountBankFrame_UpdateTabs", LayoutTabs)
+
+-- currencies in the bottom right, as in TBag's windows: the same row, anchored from its right end
+AccountBankTabCurrencyCount:ClearAllPoints()
+AccountBankTabCurrencyCount:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -10, 10)
+AccountBankTabCurrencyIcon:ClearAllPoints()
+AccountBankTabCurrencyIcon:SetPoint("RIGHT", AccountBankTabCurrencyCount, "LEFT", -4, 0)
+AccountBankTabCurrencyLabel:ClearAllPoints()
+AccountBankTabCurrencyLabel:SetPoint("RIGHT", AccountBankTabCurrencyIcon, "LEFT", -5, 0)
+AccountBankCurrencyCount:ClearAllPoints()
+AccountBankCurrencyCount:SetPoint("RIGHT", AccountBankTabCurrencyLabel, "LEFT", -24, 0)
+AccountBankCurrencyIcon:ClearAllPoints()
+AccountBankCurrencyIcon:SetPoint("RIGHT", AccountBankCurrencyCount, "LEFT", -4, 0)
+AccountBankCurrencyLabel:ClearAllPoints()
+AccountBankCurrencyLabel:SetPoint("RIGHT", AccountBankCurrencyIcon, "LEFT", -5, 0)
 
 AccountBankCloseButton:ClearAllPoints()
 AccountBankCloseButton:SetPoint("TOPRIGHT", bg, "TOPRIGHT", 2, 2)
