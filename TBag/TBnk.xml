@@ -182,6 +182,26 @@
         </Scripts>
       </Button>
 
+      <!-- HoT: Hour of Twilight's account bank (HoT's own button sits on BankFrame, which TBag hides) -->
+      <Button name="TBnk_Button_AccountBank" hidden="true">
+        <Size><AbsDimension x="20" y="20"/></Size>
+        <NormalTexture file="Interface\Icons\INV_Misc_Bag_10_Blue" />
+        <PushedTexture file="Interface\Icons\INV_Misc_Bag_10_Blue" />
+        <HighlightTexture file="Interface\Buttons\ButtonHilight-Square" alphaMode="ADD" />
+        <Scripts>
+          <OnClick>
+            TBnkFrame.Button_AccountBank_OnClick(self, button, down);
+          </OnClick>
+          <OnEnter>
+            GameTooltip_AddNewbieTip(self, ACCOUNT_BANK_TITLE or "Account Bank", 1.0, 1.0, 1.0, ACCOUNT_BANK_ONLY_UNBOUND);
+          </OnEnter>
+          <OnLeave>
+            GameTooltip:Hide();
+            ResetCursor();
+          </OnLeave>
+        </Scripts>
+      </Button>
+
       <CheckButton name="TBnkFrameBagBank" inherits="TBag_BagButtonTemplate" id="-1">
         <Anchors>
           <Anchor point="BOTTOMLEFT" relativeTo="$parent_Total" relativePoint="BOTTOMRIGHT">
