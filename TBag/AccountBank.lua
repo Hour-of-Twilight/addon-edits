@@ -1,0 +1,99 @@
+-- HoT: Hour of Twilight's account bank window (FrameXML AccountBankFrame) in TBag's look: TBag's backdrop in the
+-- bank window's colours instead of the guild bank art, and TBag's slot backgrounds tinted by item quality.
+-- TBag has no guild bank window of its own, so HoT's window and all its behaviour stay as they are.
+
+local TBag = TBag
+if not (TBag and AccountBankFrame and AccountBank_GetCurrentTab) then return end
+
+local COLUMNS = ACCOUNT_BANK_COLUMNS or 7
+local SLOTS = ACCOUNT_BANK_SLOTS_PER_COLUMN or 14
+local BUTTON_BKGR = [[Interface\AddOns\TBag\images\ButtonBkgr]]
+
+local frame = AccountBankFrame
+local buttons = {}
+
+-- the guild bank art goes; a TBag backdrop takes its place
+for _, name in ipairs({"AccountBankFrameLeft", "AccountBankFrameRight", "AccountBankTabTitleBackground",
+	"AccountBankTabTitleBackgroundLeft", "AccountBankTabTitleBackgroundRight"}) do
+	_G[name]:SetTexture(nil)
+end
+
+local bg = CreateFrame("Frame", nil, frame)
+bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -8)
+bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 8)
+bg:SetFrameLevel(math.max(frame:GetFrameLevel() - 1, 0))
+bg:SetBackdrop({
+	bgFile = [[Interface\Tooltips\UI-Tooltip-Background]],
+	edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
+	tile = true, tileSize = 4, edgeSize = 4,
+	insets = {left = 2, right = 2, top = 2, bottom = 2},
+})
+
+-- the tabs keep their buttons, not the guild bank tab art behind them
+for i = 1, ACCOUNT_BANK_TAB_BUTTONS or 6 do
+	for _, region in ipairs({_G["AccountBankTab"..i]:GetRegions()}) do
+		if region:IsObjectType("Texture") then region:SetTexture(nil) end
+	end
+end
+
+AccountBankCloseButton:ClearAllPoints()
+AccountBankCloseButton:SetPoint("TOPRIGHT", bg, "TOPRIGHT", 2, 2)
+
+for column = 1, COLUMNS do
+	local name = "AccountBankColumn"..column
+	_G[name.."Background"]:SetTexture(nil)
+
+	-- the lock covers the whole column, padding included; fit it to the section's slots
+	local lock = _G[name.."Lock"]
+	lock:ClearAllPoints()
+	lock:SetPoint("TOPLEFT", _G[name.."Button1"], "TOPLEFT", -2, 2)
+	lock:SetPoint("BOTTOMRIGHT", _G[name.."Button"..SLOTS], "BOTTOMRIGHT", 2, -2)
+
+	for i = 1, SLOTS do
+		local button = _G[name.."Button"..i]
+		local bkgr = button:CreateTexture(nil, "BORDER")
+		bkgr:SetTexture(BUTTON_BKGR)
+		bkgr:SetBlendMode("ADD")
+		bkgr:SetAllPoints(button)
+		button.tbagBkgr = bkgr
+		buttons[button:GetID()] = button
+	end
+end
+
+local function Settings()
+	return TBnkFrame and TBnkFrame.cfg
+end
+
+-- TBag:SetRarityColor, for these buttons
+local function Tint(button, quality)
+	local normal = button:GetNormalTexture()
+	if quality then
+		local r, g, b = GetItemQualityColor(quality)
+		button.tbagBkgr:SetVertexColor(r, g, b, 1)
+		if normal then normal:SetVertexColor(r, g, b, 0.5) end
+	else
+		button.tbagBkgr:SetVertexColor(0.05, 0.05, 0.05, 1)
+		if normal then normal:SetVertexColor(0.05, 0.05, 0.05, 0.5) end
+	end
+end
+
+hooksecurefunc("AccountBankFrame_UpdateSlots", function()
+	local cfg = Settings()
+	local rarity = not cfg or cfg.show_rarity_color == 1
+	local tab = AccountBank_GetCurrentTab()
+	for slot, button in pairs(buttons) do
+		local _, _, link = GetAccountBankItemInfo(tab, slot)
+		local quality = rarity and link and select(3, GetItemInfo(link)) or nil
+		Tint(button, quality)
+	end
+end)
+
+frame:HookScript("OnShow", function()
+	local cfg = Settings()
+	if cfg then
+		TBag:ColorFrame(cfg, bg, TBag.MAIN_BAR)
+	else
+		bg:SetBackdropColor(0, 0, 0, 0.8)
+		bg:SetBackdropBorderColor(1, 1, 1, 0.8)
+	end
+end)

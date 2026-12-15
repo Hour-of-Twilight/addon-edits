@@ -952,6 +952,14 @@ do
     function InventoryFrame:UpdateAccountBankButton()
         local b = self.accountBankButton
         if not b then return end
+        -- left of the sort module's Sort and Clear Locks buttons when it shows them, else of the bag toggle
+        local clear = _G.DragonUI_BagsterBankClearBtn
+        b:ClearAllPoints()
+        if clear and clear:IsShown() then
+            b:SetPoint("RIGHT", clear, "LEFT", -6, 0)
+        else
+            b:SetPoint("RIGHT", _G[self:GetName() .. "BagToggle"], "LEFT", -4, 0)
+        end
         if self:AtBank() and type(OpenAccountBank) == "function" and AccountBankFrame and IsFeatureEnabled
             and IsFeatureEnabled(HOT_FEATURE_ACCOUNT_BANK or 4) then
             b:Show()
