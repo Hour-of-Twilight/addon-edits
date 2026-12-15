@@ -755,6 +755,7 @@ local function valuesForTalentFunction(trigger)
   end
 end
 
+-- HoT: talent loadouts (the "Talent Loadout" load option)
 local function valuesForTalentLoadoutFunction(trigger)
   return function()
     local values = {}
@@ -885,11 +886,13 @@ Private.load_prototype = {
       display = L["Talent Loadout"],
       type = "multiselect",
       values = valuesForTalentLoadoutFunction,
-      init = "GetActiveTalentLoadout()",
+      -- HoT: nil until this login's loadout list arrives (the cached id can be another character's)
+      init = "WeakAuras.HoTActiveTalentLoadout()",
       enable = function()
         return type(GetActiveTalentLoadout) == "function"
       end,
-      events = {"HOT_TALENT_LOADOUTS", "HOT_TALENT_LOADOUT_RESULT", "HOT_TALENT_LEARNT_UPDATE", "HOT_TALENT_SMALL_CACHE"}
+      -- HoT: every change of the active loadout ends with this event
+      events = {"HOT_TALENT_LOADOUTS"}
     },
     {
       name = "talent",
