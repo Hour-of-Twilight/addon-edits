@@ -93,6 +93,12 @@ S:AddCallback("Skin_HoT_AccountBank", function()
 			columnFrame:Point("TOPLEFT", _G["AccountBankColumn"..(column - 1)], "TOPRIGHT", -14, 0)
 		end
 		_G["AccountBankColumn"..column.."Button8"]:Point("TOPLEFT", _G["AccountBankColumn"..column.."Button1"], "TOPRIGHT", 6, 0)
+
+		-- the lock covers the whole (now overlapping) column; fit it to this section's slots
+		local lock = _G["AccountBankColumn"..column.."Lock"]
+		lock:ClearAllPoints()
+		lock:Point("TOPLEFT", _G["AccountBankColumn"..column.."Button1"], "TOPLEFT", 0, 0)
+		lock:Point("BOTTOMRIGHT", _G["AccountBankColumn"..column.."Button"..SLOTS], "BOTTOMRIGHT", 0, 0)
 	end
 	AccountBankColumn1:Point("TOPLEFT", 25, -70)
 
