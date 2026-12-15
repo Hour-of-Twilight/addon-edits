@@ -219,11 +219,39 @@ function Bank.AccountBankAvailable()
     and IsFeatureEnabled(HOT_FEATURE_ACCOUNT_BANK or 4);
 end
 
-function Bank.Button_AccountBank_OnClick(self, button, down)
-  if (type(OpenAccountBank) == "function") then
-    AccountBankFrame.fromBankFrame = true; -- else HoT hides BankFrame, which closes the bank
-    OpenAccountBank();
+-- HoT: HoT"s account bank ends the banker visit when it closes, unless BankFrame is shown. This addon hides
+-- BankFrame, so it is kept shown (off screen) while the addon"s bank window is: then closing the account bank
+-- leaves the bank open, as with HoT"s own bank window.
+function Bank.SetBankFrameProxy(shown)
+  if not AccountBankFrame then return end
+  if shown then
+    if not BankFrame:IsShown() then
+      BankFrame.hotProxy = true
+      BankFrame:ClearAllPoints()
+      BankFrame:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", -4000, 0)
+      BankFrame:SetAlpha(0)
+      BankFrame:Show()
+    end
+  elseif BankFrame.hotProxy then
+    BankFrame.hotProxy = nil
+    BankFrame:Hide() -- HoT: ends the visit unless the account bank is open
+    BankFrame:SetAlpha(1)
   end
+end
+
+-- the Account Bank button opens and closes it
+function Bank.ToggleAccountBank()
+  if AccountBankFrame:IsShown() then
+    if UIPanelWindows.AccountBankFrame then HideUIPanel(AccountBankFrame) else AccountBankFrame:Hide() end
+  elseif type(OpenAccountBank) == "function" then
+    AccountBankFrame.fromBankFrame = true -- else HoT hides the bank window, as for the banker"s menu option
+    OpenAccountBank()
+  end
+end
+
+
+function Bank.Button_AccountBank_OnClick(self, button, down)
+  Bank.ToggleAccountBank()
 end
 
 function Bank:UpdatePurchaseGfx()
@@ -1584,9 +1612,10 @@ function Bank.UserDropdown_OnClick(self)
   TBnkFrame:UpdateWindow(TBag.REQ_MUST);
 end
 
--- HoT: the account bank takes the bank window's place, as it does for HoT's own bank window
+-- HoT: opened from the banker's menu, the account bank takes the bank window's place, as in HoT's own UI;
+-- opened from the bank window, both stay open
 if AccountBankFrame then
-  AccountBankFrame:HookScript("OnShow", function()
-    if TBnkFrame then TBnkFrame:Hide() end
+  AccountBankFrame:HookScript("OnShow", function(f)
+    if TBnkFrame and not f.fromBankFrame then TBnkFrame:Hide() end
   end)
 end

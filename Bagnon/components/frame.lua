@@ -189,6 +189,9 @@ end
 function Frame:OnShow()
 	PlaySound('igBackPackOpen')
 
+	if self:IsBankFrame() and Bagnon.SetBankFrameProxy then
+		Bagnon.SetBankFrameProxy(true) -- HoT
+	end
 	self:UpdateEvents()
 	self:UpdateLook()
 end
@@ -197,6 +200,9 @@ function Frame:OnHide()
 	PlaySound('igBackPackClose')
 
 	if self:IsBankFrame() then
+		if Bagnon.SetBankFrameProxy then
+			Bagnon.SetBankFrameProxy(false) -- HoT
+		end
 		self:CloseBankFrame()
 	end
 

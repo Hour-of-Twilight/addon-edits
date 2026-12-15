@@ -229,6 +229,36 @@ local function SetupBagToggle(btn, parentFrame)
     ht:SetTexCoord(358 / 512, 419 / 512, 1 / 128, 62 / 128)
 end
 
+-- HoT: HoT"s account bank ends the banker visit when it closes, unless BankFrame is shown. This addon hides
+-- BankFrame, so it is kept shown (off screen) while the addon"s bank window is: then closing the account bank
+-- leaves the bank open, as with HoT"s own bank window.
+function mod.SetBankFrameProxy(shown)
+    if not AccountBankFrame then return end
+    if shown then
+        if not BankFrame:IsShown() then
+            BankFrame.hotProxy = true
+            BankFrame:ClearAllPoints()
+            BankFrame:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", -4000, 0)
+            BankFrame:SetAlpha(0)
+            BankFrame:Show()
+        end
+    elseif BankFrame.hotProxy then
+        BankFrame.hotProxy = nil
+        BankFrame:Hide() -- HoT: ends the visit unless the account bank is open
+        BankFrame:SetAlpha(1)
+    end
+end
+
+-- the Account Bank button opens and closes it
+function mod.ToggleAccountBank()
+    if AccountBankFrame:IsShown() then
+        if UIPanelWindows.AccountBankFrame then HideUIPanel(AccountBankFrame) else AccountBankFrame:Hide() end
+    elseif type(OpenAccountBank) == "function" then
+        AccountBankFrame.fromBankFrame = true -- else HoT hides the bank window, as for the banker"s menu option
+        OpenAccountBank()
+    end
+end
+
 -- HoT: Hour of Twilight's account bank (HoT's own button sits on BankFrame, which Bagster hides);
 -- styled like the bag toggle
 local function SetupAccountBankButton(btn)
@@ -252,12 +282,7 @@ local function SetupAccountBankButton(btn)
     ringBorder:SetTexture(mod.CT.bagslot)
     ringBorder:SetTexCoord(295 / 512, 356 / 512, 1 / 128, 62 / 128)
 
-    btn:SetScript("OnClick", function()
-        if type(OpenAccountBank) == "function" then
-            AccountBankFrame.fromBankFrame = true -- else HoT hides BankFrame, which closes the bank
-            OpenAccountBank()
-        end
-    end)
+    btn:SetScript("OnClick", mod.ToggleAccountBank)
     btn:SetScript("OnMouseDown", function() icon:SetTexCoord(0.14, 0.86, 0.14, 0.86) end)
     btn:SetScript("OnMouseUp", function() icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end)
     btn:SetScript("OnEnter", function(self)
@@ -471,9 +496,11 @@ do
             f.accountBankButton = CreateFrame("Button", nil, f)
             SetupAccountBankButton(f.accountBankButton)
             f.accountBankButton:SetPoint("RIGHT", _G[f:GetName() .. "BagToggle"], "LEFT", -4, 0)
-            -- the account bank takes the bank window's place, as it does for HoT's own bank window
+            -- opened from the banker's menu, the account bank takes the bank window's place, as in HoT's own UI;
+            -- opened from the bank window, both stay open
             if AccountBankFrame then
-                AccountBankFrame:HookScript("OnShow", function()
+                AccountBankFrame:HookScript("OnShow", function(abf)
+                    if abf.fromBankFrame then return end
                     -- plain Hide: HideUIPanel here would re-enter the panel manager mid-ShowUIPanel
                     f.autoShown = nil
                     f:Hide()
@@ -901,6 +928,7 @@ do
 
     function InventoryFrame:OnShow()
         PlaySound("igBackPackOpen")
+        if self.isBank then mod.SetBankFrameProxy(true) end -- HoT
         FrameEvents:Register(self)
         -- Hiding mid-fade freezes the driver's OnUpdate, so finish the pending close here
         if self._bagsClosing then
@@ -936,6 +964,7 @@ do
         PlaySound("igBackPackClose")
         FrameEvents:Unregister(self)
         if mod.NewItems then mod.NewItems:OnFrameHide(self) end
+        if self.isBank then mod.SetBankFrameProxy(false) end -- HoT
         -- HoT: the account bank shares the banker session; ending it would close the account bank too
         if self:IsBank() and self:AtBank() and not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
             CloseBankFrame()

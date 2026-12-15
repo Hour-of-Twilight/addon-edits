@@ -44,10 +44,7 @@ function AccountBankButton:New(parent)
 end
 
 function AccountBankButton:OnClick()
-	if type(OpenAccountBank) == 'function' then
-		AccountBankFrame.fromBankFrame = true -- else HoT hides BankFrame, which closes the bank
-		OpenAccountBank()
-	end
+	Bagnon.ToggleAccountBank()
 end
 
 function AccountBankButton:OnEnter()
@@ -75,10 +72,41 @@ function AccountBankButton:IsAvailable()
 		and IsFeatureEnabled(HOT_FEATURE_ACCOUNT_BANK or 4) and Bagnon.PlayerInfo:AtBank()
 end
 
--- the account bank takes the bank window's place, as it does for HoT's own bank window
+-- HoT: HoT's account bank ends the banker visit when it closes, unless BankFrame is shown. This addon hides
+-- BankFrame, so it is kept shown (off screen) while the addon's bank window is: then closing the account bank
+-- leaves the bank open, as with HoT's own bank window.
+function Bagnon.SetBankFrameProxy(shown)
+	if not AccountBankFrame then return end
+	if shown then
+		if not BankFrame:IsShown() then
+			BankFrame.hotProxy = true
+			BankFrame:ClearAllPoints()
+			BankFrame:SetPoint('TOPRIGHT', UIParent, 'TOPLEFT', -4000, 0)
+			BankFrame:SetAlpha(0)
+			BankFrame:Show()
+		end
+	elseif BankFrame.hotProxy then
+		BankFrame.hotProxy = nil
+		BankFrame:Hide() -- HoT: ends the visit unless the account bank is open
+		BankFrame:SetAlpha(1)
+	end
+end
+
+-- the Account Bank button opens and closes it
+function Bagnon.ToggleAccountBank()
+	if AccountBankFrame:IsShown() then
+		if UIPanelWindows.AccountBankFrame then HideUIPanel(AccountBankFrame) else AccountBankFrame:Hide() end
+	elseif type(OpenAccountBank) == 'function' then
+		AccountBankFrame.fromBankFrame = true -- else HoT hides the bank window, as for the banker's menu option
+		OpenAccountBank()
+	end
+end
+
+-- opened from the banker's menu, the account bank takes the bank window's place, as in HoT's own UI;
+-- opened from the bank window, both stay open
 if AccountBankFrame then
-	AccountBankFrame:HookScript('OnShow', function()
-		if Bagnon:IsFrameEnabled('bank') then
+	AccountBankFrame:HookScript('OnShow', function(f)
+		if not f.fromBankFrame and Bagnon:IsFrameEnabled('bank') then
 			Bagnon.FrameSettings:Get('bank'):Hide(true) -- forced: the bank may have been opened more than once
 		end
 	end)
