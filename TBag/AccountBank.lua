@@ -1,5 +1,5 @@
 -- HoT: Hour of Twilight's account bank window (FrameXML AccountBankFrame) in TBag's look: TBag's backdrop in the
--- bank window's colours instead of the guild bank art, and TBag's slot backgrounds tinted by item quality.
+-- bank window's colours instead of the guild bank art, and TBag's slot borders tinted by item quality.
 -- TBag has no guild bank window of its own, so HoT's window and all its behaviour stay as they are.
 
 local TBag = TBag
@@ -7,7 +7,6 @@ if not (TBag and AccountBankFrame and AccountBank_GetCurrentTab) then return end
 
 local COLUMNS = ACCOUNT_BANK_COLUMNS or 7
 local SLOTS = ACCOUNT_BANK_SLOTS_PER_COLUMN or 14
-local BUTTON_BKGR = [[Interface\AddOns\TBag\images\ButtonBkgr]]
 
 local frame = AccountBankFrame
 local buttons = {}
@@ -97,19 +96,11 @@ for column = 1, COLUMNS do
 
 	for i = 1, SLOTS do
 		local button = _G[name.."Button"..i]
-		-- TBag's slot outline: the top left 42x42 of its texture (the rest is solid white), behind the icon and a
-		-- little larger than the slot, with the slot border sized to match, as TBag's own buttons do
-		local bkgr = button:CreateTexture(nil, "BACKGROUND")
-		bkgr:SetTexture(BUTTON_BKGR)
-		bkgr:SetTexCoord(0, 42/64, 0, 42/64)
-		bkgr:SetBlendMode("ADD")
-		bkgr:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
-		bkgr:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
-		button.tbagBkgr = bkgr
+		-- TBag's slot look comes from the slot border (NormalTexture): sized 38 to a 34 button, tinted by quality
 		local normal = button:GetNormalTexture()
 		if normal then
-			normal:SetWidth(button:GetWidth() + 4)
-			normal:SetHeight(button:GetHeight() + 4)
+			normal:SetWidth(button:GetWidth() * 38 / 34)
+			normal:SetHeight(button:GetHeight() * 38 / 34)
 		end
 		buttons[button:GetID()] = button
 	end
@@ -119,16 +110,15 @@ local function Settings()
 	return TBnkFrame and TBnkFrame.cfg
 end
 
--- TBag:SetRarityColor, for these buttons
+-- the slot border tint of TBag:SetRarityColor
 local function Tint(button, quality)
 	local normal = button:GetNormalTexture()
+	if not normal then return end
 	if quality then
 		local r, g, b = GetItemQualityColor(quality)
-		button.tbagBkgr:SetVertexColor(r, g, b, 1)
-		if normal then normal:SetVertexColor(r, g, b, 0.5) end
+		normal:SetVertexColor(r, g, b, 0.5)
 	else
-		button.tbagBkgr:SetVertexColor(0.05, 0.05, 0.05, 1)
-		if normal then normal:SetVertexColor(0.05, 0.05, 0.05, 0.5) end
+		normal:SetVertexColor(0.05, 0.05, 0.05, 0.5)
 	end
 end
 
