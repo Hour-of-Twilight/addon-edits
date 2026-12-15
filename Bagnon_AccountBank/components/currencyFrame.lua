@@ -29,6 +29,7 @@ end
 
 function CurrencyFrame:New(frameID, parent)
 	local f = self:Bind(CreateFrame('Frame', nil, parent))
+	f:Hide() -- OnShow draws it when Bagnon places it
 	f.frameID = frameID
 	f:SetHeight(16)
 	f.tab = CreateCurrency(f, 'tab')

@@ -18,6 +18,7 @@ ItemFrame.SECTION_GAP = 6
 
 function ItemFrame:New(frameID, parent)
 	local f = self:Bind(CreateFrame('Frame', nil, parent))
+	f:Hide() -- OnShow draws it when Bagnon places it
 	f.frameID = frameID
 	f.slots = {}
 	f.locks = {}

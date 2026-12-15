@@ -67,5 +67,6 @@ end
 function Frame:CreateTitleFrame()
 	local f = self.super.CreateTitleFrame(self)
 	f.GetTitleText = function() return ACCOUNT_BANK_TITLE or 'Account Bank' end
+	f:UpdateText()
 	return f
 end
