@@ -229,6 +229,55 @@ local function SetupBagToggle(btn, parentFrame)
     ht:SetTexCoord(358 / 512, 419 / 512, 1 / 128, 62 / 128)
 end
 
+-- HoT: Hour of Twilight's account bank (HoT's own button sits on BankFrame, which Bagster hides);
+-- styled like the bag toggle
+local function SetupAccountBankButton(btn)
+    btn:SetSize(30, 30)
+
+    local background = btn:CreateTexture(nil, "BACKGROUND")
+    background:SetSize(36, 36)
+    background:SetPoint("CENTER")
+    background:SetTexture(mod.CT.bagslot)
+    background:SetTexCoord(295 / 512, 356 / 512, 64 / 128, 125 / 128)
+
+    local icon = btn:CreateTexture(nil, "BORDER")
+    icon:SetTexture(ACCOUNT_BANK_DEFAULT_ICON or "Interface\\Icons\\INV_Misc_Bag_10_Blue")
+    icon:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -5, -2.9)
+    icon:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 2.9, 5)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local ringBorder = btn:CreateTexture(nil, "OVERLAY")
+    ringBorder:SetSize(36, 36)
+    ringBorder:SetPoint("CENTER")
+    ringBorder:SetTexture(mod.CT.bagslot)
+    ringBorder:SetTexCoord(295 / 512, 356 / 512, 1 / 128, 62 / 128)
+
+    btn:SetScript("OnClick", function()
+        if type(OpenAccountBank) == "function" then
+            AccountBankFrame.fromBankFrame = true -- else HoT hides BankFrame, which closes the bank
+            OpenAccountBank()
+        end
+    end)
+    btn:SetScript("OnMouseDown", function() icon:SetTexCoord(0.14, 0.86, 0.14, 0.86) end)
+    btn:SetScript("OnMouseUp", function() icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText(ACCOUNT_BANK_TITLE or "Account Bank", 1, 1, 1)
+        if ACCOUNT_BANK_ONLY_UNBOUND then GameTooltip:AddLine(ACCOUNT_BANK_ONLY_UNBOUND, nil, nil, nil, 1) end
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    btn:SetHighlightTexture("")
+    local ht = btn:GetHighlightTexture()
+    ht:SetAllPoints()
+    ht:SetBlendMode("ADD")
+    ht:SetAlpha(0.4)
+    ht:SetTexture(mod.CT.bagslot)
+    ht:SetTexCoord(358 / 512, 419 / 512, 1 / 128, 62 / 128)
+    btn:Hide()
+end
+
 -- Replaces DragonUI_BagsterInventoryTemplate entirely
 -- Creates the main inventory/bank frame with all children in pure Lua.
 local function CreateInventoryFrame(name, parent)
@@ -416,6 +465,13 @@ do
 
         f.qualityFilter = mod.QualityFilter:New(f)
         f.qualityFilter:SetPoint("BOTTOMRIGHT", -18, 9)
+
+        if isBank then
+            -- HoT: account bank button, left of the bag toggle
+            f.accountBankButton = CreateFrame("Button", nil, f)
+            SetupAccountBankButton(f.accountBankButton)
+            f.accountBankButton:SetPoint("RIGHT", _G[f:GetName() .. "BagToggle"], "LEFT", -4, 0)
+        end
 
         f.itemFrame = mod.ItemFrame:New(f)
         f.itemFrame:SetPoint("TOPLEFT", ITEM_FRAME_LEFT_INSET, -65)
@@ -848,10 +904,23 @@ do
             self.tokenBar:Refresh()
         end
         self:UpdateItemFrameSize()
+        self:UpdateAccountBankButton()
         if not self.isBank and mod.ScheduleHighlightMainMenuBags then
             mod.ScheduleHighlightMainMenuBags()
         elseif not self.isBank and mod.HighlightMainMenuBags then
             mod.HighlightMainMenuBags()
+        end
+    end
+
+    -- HoT: shown while at a banker and the server has the account bank enabled
+    function InventoryFrame:UpdateAccountBankButton()
+        local b = self.accountBankButton
+        if not b then return end
+        if self:AtBank() and type(OpenAccountBank) == "function" and AccountBankFrame and IsFeatureEnabled
+            and IsFeatureEnabled(HOT_FEATURE_ACCOUNT_BANK or 4) then
+            b:Show()
+        else
+            b:Hide()
         end
     end
 
