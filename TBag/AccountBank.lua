@@ -1,5 +1,5 @@
 -- HoT: Hour of Twilight's account bank window (FrameXML AccountBankFrame) in TBag's look: TBag's backdrop in the
--- bank window's colours instead of the guild bank art, and TBag's slot borders tinted by item quality.
+-- bank window's colours instead of the guild bank art, and slots like TBag's (dark, thin quality border, tight).
 -- TBag has no guild bank window of its own, so HoT's window and all its behaviour stay as they are.
 
 local TBag = TBag
@@ -84,41 +84,72 @@ AccountBankCurrencyLabel:SetPoint("RIGHT", AccountBankCurrencyIcon, "LEFT", -5, 
 AccountBankCloseButton:ClearAllPoints()
 AccountBankCloseButton:SetPoint("TOPRIGHT", bg, "TOPRIGHT", 2, 2)
 
+-- slots like TBag's: a dark square with a thin border, tinted by item quality, and 3 apart (HoT's are the guild
+-- bank's beveled slots, 7 apart); sections 8 apart
+local GAP, SECTION_GAP = 3, 8
+local EDGE = {edgeFile = [[Interface\Buttons\WHITE8X8]], edgeSize = 2}
+
 for column = 1, COLUMNS do
 	local name = "AccountBankColumn"..column
+	local columnFrame = _G[name]
 	_G[name.."Background"]:SetTexture(nil)
+
+	for i = 1, SLOTS do
+		local button = _G[name.."Button"..i]
+		local normal = button:GetNormalTexture()
+		if normal then normal:SetTexture(nil) end
+
+		local fill = button:CreateTexture(nil, "BACKGROUND")
+		fill:SetAllPoints(button)
+		fill:SetTexture(0.05, 0.05, 0.05, 0.85)
+
+		local edge = CreateFrame("Frame", nil, button)
+		edge:SetPoint("TOPLEFT", button, "TOPLEFT", -1, 1)
+		edge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
+		edge:SetBackdrop(EDGE)
+		button.tbagEdge = edge
+		buttons[button:GetID()] = button
+
+		if i == SLOTS / 2 + 1 then
+			button:SetPoint("TOPLEFT", _G[name.."Button1"], "TOPRIGHT", GAP, 0)
+		elseif i > 1 then
+			button:SetPoint("TOPLEFT", _G[name.."Button"..(i - 1)], "BOTTOMLEFT", 0, -GAP)
+		end
+	end
+
+	-- the next section starts SECTION_GAP after this one's slots (columns are 100 wide; slots start 7 in)
+	if column > 1 then
+		local width = 2 * _G[name.."Button1"]:GetWidth() + GAP
+		columnFrame:SetPoint("TOPLEFT", _G["AccountBankColumn"..(column - 1)], "TOPRIGHT", width + SECTION_GAP - 100, 0)
+	end
 
 	-- the lock covers the whole column, padding included; fit it to the section's slots
 	local lock = _G[name.."Lock"]
 	lock:ClearAllPoints()
-	lock:SetPoint("TOPLEFT", _G[name.."Button1"], "TOPLEFT", -2, 2)
-	lock:SetPoint("BOTTOMRIGHT", _G[name.."Button"..SLOTS], "BOTTOMRIGHT", 2, -2)
+	lock:SetPoint("TOPLEFT", _G[name.."Button1"], "TOPLEFT", -1, 1)
+	lock:SetPoint("BOTTOMRIGHT", _G[name.."Button"..SLOTS], "BOTTOMRIGHT", 1, -1)
+end
 
-	for i = 1, SLOTS do
-		local button = _G[name.."Button"..i]
-		-- TBag's slot look comes from the slot border (NormalTexture): sized 38 to a 34 button, tinted by quality
-		local normal = button:GetNormalTexture()
-		if normal then
-			normal:SetWidth(button:GetWidth() * 38 / 34)
-			normal:SetHeight(button:GetHeight() * 38 / 34)
-		end
-		buttons[button:GetID()] = button
-	end
+-- size the window to the tighter grid: slots from 37 in and 73 down, 10 below them for the tab row
+do
+	local size = AccountBankColumn1Button1:GetWidth()
+	local rows = SLOTS / 2
+	local sectionWidth = 2 * size + GAP
+	frame:SetWidth(37 + COLUMNS * sectionWidth + (COLUMNS - 1) * SECTION_GAP + 22)
+	frame:SetHeight(73 + rows * size + (rows - 1) * GAP + 10 + 52)
 end
 
 local function Settings()
 	return TBnkFrame and TBnkFrame.cfg
 end
 
--- the slot border tint of TBag:SetRarityColor
+-- border colours as in TBag's slots: the item's quality, else dark grey
 local function Tint(button, quality)
-	local normal = button:GetNormalTexture()
-	if not normal then return end
 	if quality then
 		local r, g, b = GetItemQualityColor(quality)
-		normal:SetVertexColor(r, g, b, 0.5)
+		button.tbagEdge:SetBackdropBorderColor(r, g, b, 1)
 	else
-		normal:SetVertexColor(0.05, 0.05, 0.05, 0.5)
+		button.tbagEdge:SetBackdropBorderColor(0.2, 0.2, 0.2, 1)
 	end
 end
 
