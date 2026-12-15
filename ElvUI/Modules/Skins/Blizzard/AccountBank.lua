@@ -18,6 +18,9 @@ S:AddCallback("Skin_HoT_AccountBank", function()
 	local SLOTS = ACCOUNT_BANK_SLOTS_PER_COLUMN or 14
 
 	AccountBankFrame:Width(639)
+	-- the guild bank's height leaves room for its deposit/withdraw row, which the account bank has none of:
+	-- 7 rows of slots end 380 below the top, so the inset (34 above the bottom) closes right under them
+	AccountBankFrame:Height(414)
 	for _, name in ipairs({"AccountBankFrameLeft", "AccountBankFrameRight", "AccountBankTabTitleBackground",
 		"AccountBankTabTitleBackgroundLeft", "AccountBankTabTitleBackgroundRight"}) do
 		_G[name]:SetTexture(nil)
