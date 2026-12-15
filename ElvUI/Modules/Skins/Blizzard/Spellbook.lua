@@ -62,6 +62,12 @@ S:AddCallback("Skin_Spellbook", function()
 
 	S:HandleCheckBox(ShowAllSpellRanksCheckBox)
 
+	-- HoT: HoT's spellbook search box (FrameXML SpellBookSearch.lua)
+	if SpellBookSearchBox then
+		S:HandleEditBox(SpellBookSearchBox)
+		S:HandleCloseButton(SpellBookSearchBoxClearButton)
+	end
+
 	for i = 1, SPELLS_PER_PAGE do
 		local button = _G["SpellButton"..i]
 		local autoCast = _G["SpellButton"..i.."AutoCastable"]
