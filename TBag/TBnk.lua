@@ -213,6 +213,19 @@ function Bank:init(reset)
   TBag:LayoutWindow(self)
 end
 
+-- HoT: Hour of Twilight's account bank
+function Bank.AccountBankAvailable()
+  return type(OpenAccountBank) == "function" and AccountBankFrame and IsFeatureEnabled
+    and IsFeatureEnabled(HOT_FEATURE_ACCOUNT_BANK or 4);
+end
+
+function Bank.Button_AccountBank_OnClick(self, button, down)
+  if (type(OpenAccountBank) == "function") then
+    AccountBankFrame.fromBankFrame = true; -- else HoT hides BankFrame, which closes the bank
+    OpenAccountBank();
+  end
+end
+
 function Bank:UpdatePurchaseGfx()
   local numSlots, full = TBag:GetNumBankSlots(self.playerid);
   local cost = GetBankSlotCost(numSlots);
@@ -222,6 +235,13 @@ function Bank:UpdatePurchaseGfx()
     TBnk_Button_ShowPurchase:Show()
   else
     TBnk_Button_ShowPurchase:Hide()
+  end
+
+  -- HoT: account bank button, while at a banker and the server has the account bank enabled
+  if (self.atbank == 1 and Bank.AccountBankAvailable()) then
+    TBnk_Button_AccountBank:Show()
+  else
+    TBnk_Button_AccountBank:Hide()
   end
 
   TBag:PrintDEBUG("Bank:UpdatePurchaseGfx: "..numSlots..", "..cost);
@@ -485,6 +505,7 @@ function Bank:SetTopLeftButton_Anchors()
     "TBnk_Button_ChangeEditMode",
     "TBnk_Button_ShowPurchase",
     "TBnk_Button_Reload",
+    "TBnk_Button_AccountBank", -- HoT
   };
   local button_left = nil;
 

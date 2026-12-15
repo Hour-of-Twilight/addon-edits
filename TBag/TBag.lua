@@ -3064,6 +3064,7 @@ function TBag:LayoutWindow(frame)
     if (TBnk_UserDropdown:IsVisible() or TBnk_Button_HighlightToggle:IsVisible() or
         TBnk_Button_ChangeEditMode:IsVisible() or TBnk_Button_ShowPurchase:IsVisible() or
         TBnk_Button_Reload:IsVisible() or TBnk_Button_Close:IsVisible() or
+        (TBnk_Button_AccountBank and TBnk_Button_AccountBank:IsVisible()) or -- HoT
         TBnk_Button_MoveLockToggle:IsVisible()) then
       PAD_TOP = self.PAD_TOP_NORM;
     end
