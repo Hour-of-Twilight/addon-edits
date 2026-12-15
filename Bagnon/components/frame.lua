@@ -496,6 +496,12 @@ function Frame:PlaceMenuButtons()
 		table.insert(menuButtons, toggle)
 	end
 
+	-- HoT: account bank button on the bank frame
+	if self:GetFrameID() == 'bank' and Bagnon.AccountBankButton:IsAvailable() then
+		self.accountBankButton = self.accountBankButton or Bagnon.AccountBankButton:New(self)
+		table.insert(menuButtons, self.accountBankButton)
+	end
+
 	for i, button in ipairs(menuButtons) do
 		button:ClearAllPoints()
 		if i == 1 then
