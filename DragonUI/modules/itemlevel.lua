@@ -382,6 +382,28 @@ local function UpdateGuildBankSlots()
 end
 
 -- ============================================================================
+-- ACCOUNT BANK (HoT)
+-- ============================================================================
+
+-- HoT's AccountBankFrame is laid out like the guild bank (and shares its toggle): 7 columns of 14
+local function UpdateAccountBankSlots()
+    if not IsContextEnabled("guildbank") then return end
+    if not AccountBankFrame or not AccountBankFrame:IsShown() or not AccountBank_GetCurrentTab then return end
+
+    local tab = AccountBank_GetCurrentTab()
+    local perColumn = ACCOUNT_BANK_SLOTS_PER_COLUMN or 14
+    for column = 1, ACCOUNT_BANK_COLUMNS or 7 do
+        for index = 1, perColumn do
+            local button = _G["AccountBankColumn" .. column .. "Button" .. index]
+            if button then
+                local _, _, link = GetAccountBankItemInfo(tab, (column - 1) * perColumn + index)
+                SetButtonItemLevel(button, link)
+            end
+        end
+    end
+end
+
+-- ============================================================================
 -- INSPECT
 -- ============================================================================
 
@@ -684,6 +706,7 @@ function UpdateAll()
     UpdateAllContainerFrames()
     UpdateBankSlots()
     UpdateGuildBankSlots()
+    UpdateAccountBankSlots()
     UpdateAllInspectSlots()
     UpdateMerchantActiveTab()
     UpdateTradeItems()
@@ -807,6 +830,10 @@ local function ApplyItemLevelSystem()
     InstallInspectHooks()
     InstallGuildBankHooks()
     InstallAuctionHooks()
+    if not ItemLevelModule.hooks["AccountBank"] and AccountBankFrame_UpdateSlots then -- HoT
+        hooksecurefunc("AccountBankFrame_UpdateSlots", UpdateAccountBankSlots)
+        ItemLevelModule.hooks["AccountBank"] = true
+    end
 
     ApplyTooltipCVar()
 
