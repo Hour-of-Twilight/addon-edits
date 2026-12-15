@@ -1344,6 +1344,30 @@ function B:ContructContainerFrame(name, isBank)
 			end
 		end)
 
+		-- HoT: Hour of Twilight's account bank (HoT's own button sits on BankFrame, which ElvUI hides)
+		f.accountBankButton = CreateFrame("Button", nil, f.holderFrame)
+		f.accountBankButton:Size(16 + E.Border)
+		f.accountBankButton:SetTemplate()
+		f.accountBankButton:Point("RIGHT", f.purchaseBagButton, "LEFT", -5, 0)
+		f.accountBankButton:SetNormalTexture(ACCOUNT_BANK_DEFAULT_ICON or "Interface\\Icons\\INV_Misc_Bag_10_Blue")
+		f.accountBankButton:GetNormalTexture():SetTexCoord(unpack(E.TexCoords))
+		f.accountBankButton:GetNormalTexture():SetInside()
+		f.accountBankButton:SetPushedTexture(ACCOUNT_BANK_DEFAULT_ICON or "Interface\\Icons\\INV_Misc_Bag_10_Blue")
+		f.accountBankButton:GetPushedTexture():SetTexCoord(unpack(E.TexCoords))
+		f.accountBankButton:GetPushedTexture():SetInside()
+		f.accountBankButton:StyleButton(nil, true)
+		f.accountBankButton.ttText = ACCOUNT_BANK_TITLE or "Account Bank"
+		f.accountBankButton.ttText2 = ACCOUNT_BANK_ONLY_UNBOUND
+		f.accountBankButton:SetScript("OnEnter", B.Tooltip_Show)
+		f.accountBankButton:SetScript("OnLeave", GameTooltip_Hide)
+		f.accountBankButton:SetScript("OnClick", function()
+			if type(OpenAccountBank) == "function" then
+				AccountBankFrame.fromBankFrame = true -- else HoT hides BankFrame, which closes the bank
+				OpenAccountBank()
+			end
+		end)
+		f.accountBankButton:Hide()
+
 		f:SetScript("OnShow", B.RefreshSearch)
 		f:SetScript("OnHide", function()
 			CloseBankFrame()
@@ -1360,7 +1384,7 @@ function B:ContructContainerFrame(name, isBank)
 		f.editBox.backdrop:Point("TOPLEFT", f.editBox, "TOPLEFT", -20, 2)
 		f.editBox:Height(15)
 		f.editBox:Point("BOTTOMLEFT", f.holderFrame, "TOPLEFT", (E.Border * 2) + 18, E.Border * 2 + 2)
-		f.editBox:Point("RIGHT", f.purchaseBagButton, "LEFT", -5, 0)
+		f.editBox:Point("RIGHT", f.purchaseBagButton, "LEFT", -5, 0) -- HoT: B:UpdateAccountBankButton moves it
 		f.editBox:SetAutoFocus(false)
 		f.editBox:SetScript("OnEscapePressed", B.ResetAndClear)
 		f.editBox:SetScript("OnEnterPressed", function(eb) eb:ClearFocus() end)
@@ -1607,8 +1631,22 @@ function B:OpenBank()
 
 	B:OpenBags()
 	B:UpdateTokens()
+	B:UpdateAccountBankButton()
 
 	B.BankFrame:Show()
+end
+
+-- HoT: the account bank button shows while the server has the account bank enabled
+function B:UpdateAccountBankButton()
+	local f = B.BankFrame
+	if not (f and f.accountBankButton) then return end
+
+	local enabled = type(OpenAccountBank) == "function" and AccountBankFrame and IsFeatureEnabled
+		and IsFeatureEnabled(HOT_FEATURE_ACCOUNT_BANK or 4)
+	if enabled then f.accountBankButton:Show() else f.accountBankButton:Hide() end
+	f.editBox:ClearAllPoints()
+	f.editBox:Point("BOTTOMLEFT", f.holderFrame, "TOPLEFT", (E.Border * 2) + 18, E.Border * 2 + 2)
+	f.editBox:Point("RIGHT", enabled and f.accountBankButton or f.purchaseBagButton, "LEFT", -5, 0)
 end
 
 function B:PLAYERBANKBAGSLOTS_CHANGED()
@@ -1952,6 +1990,7 @@ function B:Initialize()
 	-- HoT: slot max item levels arrive after login and change on equip; redraw the upgrade arrows
 	pcall(B.RegisterEvent, B, "HOT_ITEM_LEVEL_UPDATE", "UpdateAllBagSlots")
 	B:RegisterEvent("BANKFRAME_OPENED", "OpenBank")
+	B:RegisterEvent("HOT_FEATURE_UPDATE", "UpdateAccountBankButton") -- HoT
 	B:RegisterEvent("BANKFRAME_CLOSED", "CloseBank")
 	B:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
 	B:RegisterEvent("GUILDBANKBAGSLOTS_CHANGED")
