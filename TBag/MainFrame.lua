@@ -106,7 +106,8 @@ function MainFrame:OnHide()
   end
   TBag:UpdateButtonHighlights()
 
-  if self.atbank and self.atbank == 1 then
+  -- HoT: the account bank shares the banker session; ending it would close the account bank too
+  if self.atbank and self.atbank == 1 and not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
     self.atbank = 0
     CloseBankFrame()
   end

@@ -1370,7 +1370,10 @@ function B:ContructContainerFrame(name, isBank)
 
 		f:SetScript("OnShow", B.RefreshSearch)
 		f:SetScript("OnHide", function()
-			CloseBankFrame()
+			-- HoT: the account bank shares the banker session; ending it would close the account bank too
+			if not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
+				CloseBankFrame()
+			end
 
 			if E.db.bags.clearSearchOnClose then
 				B.ResetAndClear(f.editBox)
@@ -1991,6 +1994,11 @@ function B:Initialize()
 	pcall(B.RegisterEvent, B, "HOT_ITEM_LEVEL_UPDATE", "UpdateAllBagSlots")
 	B:RegisterEvent("BANKFRAME_OPENED", "OpenBank")
 	B:RegisterEvent("HOT_FEATURE_UPDATE", "UpdateAccountBankButton") -- HoT
+	if AccountBankFrame then -- HoT: the account bank takes the bank window's place, as it does for HoT's own
+		AccountBankFrame:HookScript("OnShow", function()
+			if B.BankFrame then B.BankFrame:Hide() end
+		end)
+	end
 	B:RegisterEvent("BANKFRAME_CLOSED", "CloseBank")
 	B:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
 	B:RegisterEvent("GUILDBANKBAGSLOTS_CHANGED")

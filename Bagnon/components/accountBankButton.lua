@@ -74,3 +74,12 @@ function AccountBankButton:IsAvailable()
 	return type(OpenAccountBank) == 'function' and AccountBankFrame and IsFeatureEnabled
 		and IsFeatureEnabled(HOT_FEATURE_ACCOUNT_BANK or 4) and Bagnon.PlayerInfo:AtBank()
 end
+
+-- the account bank takes the bank window's place, as it does for HoT's own bank window
+if AccountBankFrame then
+	AccountBankFrame:HookScript('OnShow', function()
+		if Bagnon:IsFrameEnabled('bank') then
+			Bagnon.FrameSettings:Get('bank'):Hide(true) -- forced: the bank may have been opened more than once
+		end
+	end)
+end

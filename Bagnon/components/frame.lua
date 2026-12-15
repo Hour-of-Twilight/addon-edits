@@ -209,7 +209,8 @@ function Frame:OnHide()
 end
 
 function Frame:CloseBankFrame()
-	if Bagnon.PlayerInfo:AtBank() then
+	-- HoT: the account bank shares the banker session; ending it would close the account bank too
+	if Bagnon.PlayerInfo:AtBank() and not (AccountBankFrame and (AccountBankFrame.opening or AccountBankFrame:IsShown())) then
 		CloseBankFrame()
 	end
 end
