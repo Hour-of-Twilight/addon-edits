@@ -52,9 +52,16 @@ function AccountBank:OnEnable()
 	hooksecurefunc('AccountBankFrame_UpdateSlots', function() AccountBank:RefreshSlots() end)
 end
 
+-- HoT: a local, not AccountBank:SendMessage. AceEvent-3.0 owns that name on this module, and a newer AceEvent
+-- loaded by a later addon (WeakAuras, Details, ElvUI) re-embeds it over ours, sending these messages to AceEvent
+-- instead of Bagnon: the slots then never redraw after the first draw and show empty.
+local function SendMessage(msg, ...)
+	Bagnon.Callbacks:SendMessage(msg, FRAME_ID, ...)
+end
+
 function AccountBank:Refresh()
 	if self.frame and self.frame:IsVisible() then
-		self:SendMessage('ACCOUNT_BANK_UPDATE')
+		SendMessage('ACCOUNT_BANK_UPDATE')
 	end
 end
 
@@ -63,12 +70,8 @@ function AccountBank:RefreshSlots()
 		self.pending = nil
 	end
 	if self.frame and self.frame:IsVisible() then
-		self:SendMessage('ACCOUNT_BANK_SLOTS_UPDATE')
+		SendMessage('ACCOUNT_BANK_SLOTS_UPDATE')
 	end
-end
-
-function AccountBank:SendMessage(msg, ...)
-	Bagnon.Callbacks:SendMessage(msg, FRAME_ID, ...)
 end
 
 
