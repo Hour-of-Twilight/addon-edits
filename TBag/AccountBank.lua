@@ -60,7 +60,7 @@ local function LayoutTabs()
 			if prev then
 				tab:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 0, 0)
 			else
-				tab:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT", 4, -2) -- tab button sits 2 in and 8 up
+				tab:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT", 8, 2) -- its button sits 2 in and 8 up: 10 from the edges
 			end
 			prev = tab
 		end
@@ -70,7 +70,7 @@ hooksecurefunc("AccountBankFrame_UpdateTabs", LayoutTabs)
 
 -- currencies in the bottom right, as in TBag's windows: the same row, anchored from its right end
 AccountBankTabCurrencyCount:ClearAllPoints()
-AccountBankTabCurrencyCount:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -10, 10)
+AccountBankTabCurrencyCount:SetPoint("RIGHT", bg, "BOTTOMRIGHT", -12, 27) -- level with the middle of the tabs
 AccountBankTabCurrencyIcon:ClearAllPoints()
 AccountBankTabCurrencyIcon:SetPoint("RIGHT", AccountBankTabCurrencyCount, "LEFT", -4, 0)
 AccountBankTabCurrencyLabel:ClearAllPoints()
@@ -97,11 +97,20 @@ for column = 1, COLUMNS do
 
 	for i = 1, SLOTS do
 		local button = _G[name.."Button"..i]
-		local bkgr = button:CreateTexture(nil, "BORDER")
+		-- TBag's slot outline: the top left 42x42 of its texture (the rest is solid white), behind the icon and a
+		-- little larger than the slot, with the slot border sized to match, as TBag's own buttons do
+		local bkgr = button:CreateTexture(nil, "BACKGROUND")
 		bkgr:SetTexture(BUTTON_BKGR)
+		bkgr:SetTexCoord(0, 42/64, 0, 42/64)
 		bkgr:SetBlendMode("ADD")
-		bkgr:SetAllPoints(button)
+		bkgr:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
+		bkgr:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
 		button.tbagBkgr = bkgr
+		local normal = button:GetNormalTexture()
+		if normal then
+			normal:SetWidth(button:GetWidth() + 4)
+			normal:SetHeight(button:GetHeight() + 4)
+		end
 		buttons[button:GetID()] = button
 	end
 end
