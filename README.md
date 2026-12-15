@@ -62,6 +62,11 @@ A collection of World of Warcraft addons patched to work with the **Hour of Twil
 - **WeakAurasArchive** — Stores old versions of auras for WeakAuras' update feature
 - **WeakAurasModelPaths** — 3D model path data for the WeakAuras model picker
 
+On Hour of Twilight, the **Load** tab includes **Talent Loadout**. Enable it and choose a saved
+loadout, or click the checkbox again to select multiple loadouts. Selections use the character's
+loadout IDs, so renaming a loadout preserves the condition; check the selection when importing
+an aura from another character.
+
 ### Other
 
 - **Bejeweled** — Bejeweled minigame

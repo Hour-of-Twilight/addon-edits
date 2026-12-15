@@ -1,5 +1,8 @@
 local L = WeakAuras.L
 
+L["Talent Loadout"] = "Talent Loadout"
+L["Talent Loadout %d"] = "Talent Loadout %d"
+
 -- WeakAuras
 L["   • %d auras added"] = "   • %d auras added"
 L["   • %d auras deleted"] = "   • %d auras deleted"

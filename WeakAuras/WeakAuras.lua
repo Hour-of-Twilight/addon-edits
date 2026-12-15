@@ -1375,12 +1375,26 @@ if Private.IS_HOT then
   loadFrame:RegisterEvent("HOT_TALENT_LEARN_RESPONSE");
   loadFrame:RegisterEvent("HOT_TALENT_RESET");
   loadFrame:RegisterEvent("HOT_TALENT_LEARNT_UPDATE");
+  -- HoT: the "Talent Loadout" load option; the server sends the list at login and after every loadout change
+  loadFrame:RegisterEvent("HOT_TALENT_LOADOUTS");
+end
+
+-- HoT: the active talent loadout id, or nil until this login's list has arrived. Before that,
+-- GetActiveTalentLoadout() returns 0 (the first loadout's id) or the previous character's id.
+local hotLoadoutKnown = false
+function WeakAuras.HoTActiveTalentLoadout()
+  if hotLoadoutKnown and type(GetActiveTalentLoadout) == "function" then
+    return GetActiveTalentLoadout()
+  end
 end
 
 function Private.RegisterLoadEvents()
-  loadFrame:SetScript("OnEvent", function(frame, ...)
+  loadFrame:SetScript("OnEvent", function(frame, event, ...)
+    if event == "HOT_TALENT_LOADOUTS" then
+      hotLoadoutKnown = true -- HoT: see WeakAuras.HoTActiveTalentLoadout
+    end
     Private.StartProfileSystem("load");
-    Private.ScanForLoads(nil, ...)
+    Private.ScanForLoads(nil, event, ...)
     Private.StopProfileSystem("load");
   end);
 

@@ -755,6 +755,32 @@ local function valuesForTalentFunction(trigger)
   end
 end
 
+-- HoT: talent loadouts (the "Talent Loadout" load option)
+local function valuesForTalentLoadoutFunction(trigger)
+  return function()
+    local values = {}
+    if type(GetCachedTalentLoadouts) == "function" then
+      for _, loadout in ipairs(GetCachedTalentLoadouts()) do
+        values[loadout.id] = ("%s (%d)"):format(loadout.name, loadout.id)
+      end
+    end
+
+    -- Keep saved selections visible while the cache is pending, or after a loadout is deleted.
+    local function addMissing(id)
+      if id and not values[id] then
+        values[id] = L["Talent Loadout %d"]:format(id)
+      end
+    end
+    if trigger.talentloadout then
+      addMissing(trigger.talentloadout.single)
+      for id in pairs(trigger.talentloadout.multi or {}) do
+        addMissing(id)
+      end
+    end
+    return values
+  end
+end
+
 Private.load_prototype = {
   args = {
     {
@@ -854,6 +880,19 @@ Private.load_prototype = {
       init = "arg",
       -- HoT: re-check when the archetype arrives or changes
       events = {"UNIT_LEVEL", "HOT_TALENT_LEARN_RESPONSE", "HOT_TALENT_RESET", "HOT_TALENT_LEARNT_UPDATE"}
+    },
+    {
+      name = "talentloadout",
+      display = L["Talent Loadout"],
+      type = "multiselect",
+      values = valuesForTalentLoadoutFunction,
+      -- HoT: nil until this login's loadout list arrives (the cached id can be another character's)
+      init = "WeakAuras.HoTActiveTalentLoadout()",
+      enable = function()
+        return type(GetActiveTalentLoadout) == "function"
+      end,
+      -- HoT: every change of the active loadout ends with this event
+      events = {"HOT_TALENT_LOADOUTS"}
     },
     {
       name = "talent",
