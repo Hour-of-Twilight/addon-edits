@@ -173,7 +173,9 @@ local DEFAULT_SETTINGS = {
 			freeSpace = true,
 			-- HoT: keep differently rolled unstackable items separate.
 			others = false,
+			-- HoT: enable virtual merging for stackable items by default.
 			stackable = true,
+			-- HoT: keep distinct item buttons at vendors, auction houses, mailboxes, and trades.
 			notWhenTrading = 4,
 		},
 		skin = {		
