@@ -2,7 +2,7 @@
 ## Title: AdiBags
 ## Notes: AdiBags backport with improved UI and features for WoW 3.3.5.
 ## Author: Adirelle, Sattva, bengel2
-## Version: 3.3.5
+## Version: 1.0 HoT
 ## SavedVariables: AdiBagsDB
 ## OptionalDeps: LibStub, CallbackHandler-1.0, Ace3, LibBabble-Inventory-3.0, AdiDebug, LibSharedMedia-3.0, Scrap, BrainDead, ProfessionsVault, Masque
 

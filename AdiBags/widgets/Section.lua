@@ -379,6 +379,7 @@ function sectionProto:SetSizeInSlots(width, height)
 		self.width = width
 		self.height = height
 		self.total = width * height
+		-- HoT: keep section headers visible when their labels exceed the item grid width.
 		local slotsWidth = ITEM_SIZE * width + ITEM_SPACING * max(width - 1 ,0)
 		local headerWidth = self.Header:GetFontString():GetStringWidth() + ITEM_SPACING
 		self:SetWidth(max(slotsWidth, headerWidth))

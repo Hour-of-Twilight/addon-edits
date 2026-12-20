@@ -189,6 +189,7 @@ function addon:SetupDefaultFilters()
         keyFilter.uiDesc = L['Put items categorized as keys in their own section.']
     end
 
+    -- HoT: adjust quest-filter ordering in the HoT filter chain.
     -- [86] Quest Items
     do
         local questItemFilter = addon:RegisterFilter('Quest', 86, function(self, slotData)
@@ -268,6 +269,7 @@ function addon:SetupDefaultFilters()
             return primaryStat
         end
 
+        -- HoT: let players group armor by type, primary attribute, or both.
         local equipmentFilter = addon:RegisterFilter('Equipment', 60, function(self, slotData)
             local equipSlot = slotData.equipSlot
             if equipSlot and equipSlot ~= "" then
@@ -356,6 +358,7 @@ function addon:SetupDefaultFilters()
         function itemCat:OnInitialize(slotData)
             self.db = addon.db:RegisterNamespace(self.moduleName, {
                 profile = {
+                    -- HoT: enable useful subclass sections by default for these item classes.
                     splitBySubclass = {
                         [CONSUMMABLE] = true,
                         [GEM] = true,

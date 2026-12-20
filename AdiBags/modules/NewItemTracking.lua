@@ -142,6 +142,7 @@ end
 
 function mod:GetOptions()
 	return {
+		-- HoT: expose an enable switch even when the filter's options were disabled.
 		enabled = {
 			name = L['Enabled'],
 			desc = L['Check to enable this filter.'],

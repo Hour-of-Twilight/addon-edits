@@ -57,6 +57,7 @@ end
 
 function mod:BaseCheckItem(itemId, force)
 	local _, _, quality = GetItemInfo(itemId)
+	-- HoT: restrict automatic junk detection to poor-quality items.
 	if (force or prefs.sources.lowQuality) and quality == ITEM_QUALITY_POOR then
 		return true
 	end
