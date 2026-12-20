@@ -408,6 +408,7 @@ function addon:SetupDefaultFilters()
 
         function itemCat:Filter(slotData)
             local class, subclass = slotData.class, slotData.subclass
+            -- HoT: if an item is not claimed by the Junk filter, move it to Miscellaneous.
             if class == JUNK or subclass == JUNK then
                 return MISCELLANEOUS
             end
