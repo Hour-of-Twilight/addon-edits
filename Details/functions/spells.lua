@@ -1562,16 +1562,109 @@ do
 		[47986] = 30, -- rank 9
 	}
 
+	_detalhes.AbsorbSpellSchools = {
+		[48707] = 0x7E,  -- Anti-Magic Shell (magic only)
+		[50461] = 0x7E,  -- Anti-Magic Zone (magic only)
+		[180198] = 0x7E, -- Magic Ward (magic only)
+		[62606] = 0x1,   -- Savage Defense (physical only)
+		[97022] = 0x1,   -- Rockbiter Shield (physical only)
+		[11657] = 0x1,   -- Jang'thraze (physical only)
+		[21956] = 0x1,   -- Mark of Resolution (physical only)
+		[23991] = 0x1,   -- Damage Absorb (physical only)
+		[25746] = 0x1,   -- Damage Absorb (physical only)
+		[25747] = 0x1,   -- Damage Absorb (physical only)
+		[25750] = 0x1,   -- Defiler's Talisman / Talisman of Arathor (physical only)
+		[42137] = 0x1,   -- Greater Rune of Warding (physical only)
+		[7245] = 0x2,    -- Holy Protection (Rank 1)
+		[17545] = 0x2,   -- Greater Holy Protection
+		[28538] = 0x2,   -- Major Holy Protection
+		[543] = 0x4,     -- Fire Ward (Rank 1)
+		[4057] = 0x4,    -- Flame Deflector (Fire)
+		[7233] = 0x4,    -- Fire Protection (Rank 4)
+		[8457] = 0x4,    -- Fire Ward (Rank 2)
+		[8458] = 0x4,    -- Fire Ward (Rank 3)
+		[10223] = 0x4,   -- Fire Ward (Rank 4)
+		[10225] = 0x4,   -- Fire Ward (Rank 5)
+		[12561] = 0x4,   -- Goblin Construction Helmet (Fire)
+		[17543] = 0x4,   -- Greater Fire Protection
+		[27128] = 0x4,   -- Fire Ward (Rank 6)
+		[27533] = 0x4,   -- Fire Resistance (Obsidian Armor proc)
+		[28511] = 0x4,   -- Major Fire Protection
+		[29432] = 0x4,   -- Frozen Rune (Fire)
+		[30997] = 0x4,   -- Pendant of Frozen Flame (Fire)
+		[43010] = 0x4,   -- Fire Ward (Rank 7)
+		[53911] = 0x4,   -- Mighty Fire Protection
+		[65686] = 0x4,   -- Twin Val'kyr Light Essence (Fire)
+		[7254] = 0x8,    -- Nature Protection (Rank 5)
+		[17546] = 0x8,   -- Greater Nature Protection
+		[28513] = 0x8,   -- Major Nature Protection
+		[30999] = 0x8,   -- Pendant of Withering (Nature)
+		[53914] = 0x8,   -- Mighty Nature Protection
+		[4077] = 0x10,   -- Ice Deflector (Frost)
+		[6143] = 0x10,   -- Frost Ward (Rank 1)
+		[7239] = 0x10,   -- Frost Protection (Rank 5)
+		[8461] = 0x10,   -- Frost Ward (Rank 2)
+		[8462] = 0x10,   -- Frost Ward (Rank 3)
+		[10177] = 0x10,  -- Frost Ward (Rank 4)
+		[17544] = 0x10,  -- Greater Frost Protection
+		[28512] = 0x10,  -- Major Frost Protection
+		[28609] = 0x10,  -- Frost Ward (Rank 5)
+		[30994] = 0x10,  -- Pendant of Thawing (Frost)
+		[32796] = 0x10,  -- Frost Ward (Rank 6)
+		[43012] = 0x10,  -- Frost Ward (Rank 7)
+		[53913] = 0x10,  -- Mighty Frost Protection
+		[6229] = 0x20,   -- Shadow Ward (Rank 1)
+		[7242] = 0x20,   -- Shadow Protection (Rank 3)
+		[11739] = 0x20,  -- Shadow Ward (Rank 2)
+		[11740] = 0x20,  -- Shadow Ward (Rank 3)
+		[17548] = 0x20,  -- Greater Shadow Protection
+		[28537] = 0x20,  -- Major Shadow Protection
+		[28610] = 0x20,  -- Shadow Ward (Rank 4)
+		[31000] = 0x20,  -- Pendant of Shadow's End (Shadow)
+		[40322] = 0x20,  -- Teron Spirit Shield (Shadow)
+		[47890] = 0x20,  -- Shadow Ward (Rank 5)
+		[47891] = 0x20,  -- Shadow Ward (Rank 6)
+		[53915] = 0x20,  -- Mighty Shadow Protection
+		[65684] = 0x20,  -- Twin Val'kyr Dark Essence (Shadow)
+		[17549] = 0x40,  -- Greater Arcane Protection
+		[28536] = 0x40,  -- Major Arcane Protection
+		[31002] = 0x40,  -- Pendant of the Null Rune (Arcane)
+		[53910] = 0x40,  -- Mighty Arcane Protection
+	}
+
 	_detalhes.AbsorbSpells = {
-		-- Ascension specific
-		[881472] = 30, -- Dominant Word: Shield Rank RE
-		[977897] = 30, -- In the Zone - 977896 Rank RE
+		-- HoT specific
+		[90447] = 30,    -- Power Word: Shield
+		[90449] = 60,    -- Mana Shield
+		[90750] = 12,    -- Clash Ward
+		[93037] = 10,    -- Abyssal Vessel
+		[93209] = 6,     -- Whirling Barrier
+		[93211] = 8,     -- Naaru's Salvation
+		[93276] = 10,    -- Chrono Shield
+		[94276] = 86400, -- Energy Shield
+		[94583] = 15,    -- Invigorated
+		[94593] = 10,    -- Blade Barrier
+		[96609] = 5,     -- Crab Barrier
+		[97022] = 6,     -- Rockbiter Shield
+		[180198] = 30,   -- Magic Ward
+		[180252] = 8,    -- Glaciation
+		[451253] = 6,    -- Last Stand Ward
+		[451264] = 3,    -- Shifting Sands
+		[451277] = 15,   -- Aegis of the Unbroken
+		[451286] = 86400,-- Slagforged Ward
+		[451414] = 10,   -- Tolling Ward
+		[451447] = 10,   -- Sands of Respite
+		[451535] = 8,    -- Ancestral Ward
+		[451563] = 8,    -- Light's Ward
+		[451585] = 10,   -- Barkguard
+		[451591] = 8,    -- Sunreaver Barrier
+		[451657] = 10,   -- Prismatic Ward
+		[460785] = 15,   -- Gearward
 
 		-- Death Knight
 		[48707] = 5, -- Anti-Magic Shell (DK) Rank 1 -- Does not currently seem to show tracable combat log events. It shows energizes which do not reveal the amount of damage absorbed
-		[51052] = 10, -- Anti-Magic Zone (DK)( Rank 1 (Correct spellID?)
+		[50461] = 10, -- Anti-Magic Zone (DK) buff aura
 				-- Does DK Spell Deflection show absorbs in the CL?
-		[51271] = 20, -- Unbreakable Armor (DK)
 		-- Druid
 		[62606] = 10, -- Savage Defense proc. (Druid) Tooltip of the original spell doesn't clearly state that this is an absorb, but the buff does.
 		-- Mage
@@ -1624,12 +1717,10 @@ do
 		[48065] = 30,
 		[48066] = 30, -- Rank 14
 		
-		[47509] = 12, -- Divine Aegis (Priest) Rank 1
-		[47511] = 12,
-		[47515] = 12, -- Divine Aegis (Priest) Rank 3 (Some of these are not actual buff spellIDs)
 		[47753] = 12, -- Divine Aegis (Priest) Rank 1
-		[54704] = 12, -- Divine Aegis (Priest) Rank 1
 		[47788] = 10, -- Guardian Spirit  (Priest) (50 nominal absorb, this may not show in the CL)
+		-- Shaman
+		[55277] = 15, -- Stoneclaw Totem (Glyph of Stoneclaw Totem)
 		-- Warlock
 		[7812] = 30, -- Sacrifice (warlock) Rank 1
 		[19438] = 30,
@@ -1675,6 +1766,7 @@ do
 		[28527] = 15, -- Fel Blossom
 		[29432] = 3600, -- Frozen Rune usage (Naxx classic)
 		-- Item usage
+		[13234] = 600, -- Harm Prevention Belt (Gnomish Harm Prevention Belt)
 		[36481] = 4, -- Arcane Barrier (TK Kael'Thas) Shield
 		[57350] = 6, -- Darkmoon Card: Illusion
 		[17252] = 30, -- Mark of the Dragon Lord (LBRS epic ring) usage
@@ -1687,7 +1779,6 @@ do
 		[31002] = 300, -- Pendant of the Null Rune
 		[30999] = 300, -- Pendant of Withering
 		[30994] = 300, -- Pendant of Thawing
-		[31000] = 300, --
 		[23506]= 20, -- Arena Grand Master Usage (Aura of Protection)
 		[12561] = 60, -- Goblin Construction Helmet usage
 		[31771] = 20, -- Runed Fungalcap usage
@@ -1702,13 +1793,16 @@ do
 		[10368] = 15, -- Uther's Strength proc
 		[37515] = 15, -- Warbringer Armor Proc
 		[42137] = 86400, -- Greater Rune of Warding Proc
-		[26467] = 30, -- Scarab Brooch proc
+		[451735] = 86400, -- Rimeseer's Forewarning (all-school absorb passive)
 		[26470] = 8, -- Scarab Brooch proc (actual)
-		[27539] = 6, -- Thick Obsidian Breatplate proc
+		[27533] = 6, -- Thick Obsidian Breastplate proc (Fire Resistance)
 		[28810] = 30, -- Faith Set Proc Armor of Faith
-		[54808] = 12, -- Noise Machine proc Sonic Shield
-		[55019] = 12, -- Sonic Shield (one of these too ought to be wrong)
+		[55019] = 12, -- Sonic Shield (Noise Machine proc)
+		[60218] = 10, -- Essence of Gossamer
 		[64413] = 8, -- Val'anyr, Hammer of Ancient Kings proc Protection of Ancient Kings
+		[64765] = 10, -- The General's Heart
+		[70845] = 10, -- Stoicism (Warrior T10 4pc)
+		[71586] = 10, -- Hardened Skin (Corroded Skeleton Key)
 		-- Misc
 		[40322] = 30, -- Teron's Vengeful Spirit Ghost - Spirit Shield
 		-- Boss abilities
@@ -1749,90 +1843,124 @@ do
 		[31821]	= {180, 6, 0}, -- Devotion Aura
 
 --		["PRIEST"] = {},
-		[62618]	= {180, 10, 0}, -- Power Word: Barrier
-		[64843]	= {180, 8, 0}, -- Divine Hymn
+		[64843]	= {60, 8, 0}, -- Divine Hymn
+		[64901]	= {120, 8, 0}, -- Hymn of Hope
 
---		["ROGUE"] = {},
-
---		["SHAMAN"] = {},
-
---		["WARLOCK"] = {108416, 6229},
-		[6229]	= {30, 30, 1}, -- Twilight Ward 1 = self
+--		["WARLOCK"] = {},
+		[6229]	= {30, 30, 1}, -- Shadow Ward 1 = self
+		[47891]	= {30, 30, 1}, -- Shadow Ward (Rank 6)
 
 --		["WARRIOR"] = {},
-		[2565]	= {12, 6, 1}, -- Shield Block
-		[871]	= {180, 12, 1}, -- Shield Wall
-		[12975]	= {180, 20, 1}, -- Last Stand
-		[23920]	= {25, 5, 1}, -- Spell Reflection
+		[2565]	= {60, 10, 1}, -- Shield Block
+		[871]	= {90, 8, 1}, -- Shield Wall
+		[12975]	= {90, 15, 1}, -- Last Stand
+		[23920]	= {20, 5, 1}, -- Spell Reflection
+		[55694]	= {120, 10, 1}, -- Enraged Regeneration
+	}
+
+	-- Hour of Twilight is classless; share valid WotLK + custom defensive cooldowns for raid announcer ignore UI
+	local classless_defensive_cooldowns = {
+		-- Death Knight / WotLK
+		55233, 49222, 48707, 48792, 48743, 49039, 51052, 51271, 48982,
+		-- Druid / Harmony / Versatility
+		62606, 61336, 22812, 48447, 740, 22842,
+		-- Hunter / Cunning
+		19263,
+		-- Mage / Wisdom
+		45438,
+		-- Paladin / Brawn / Versatility
+		450074, 31850, 498, 642, 6940, 10278, 1038, 48788, 31821, 64205,
+		-- Priest / Harmony
+		47788, 47585, 33206, 64843, 64901,
+		-- Rogue / Cunning
+		1966, 31224, 26669, 5277, 26889, 1856,
+		-- Shaman / Warlock
+		30823, 16190, 47891, 6229,
+		-- Warrior
+		871, 12975, 23920, 2565, 55694,
+		-- Hour of Twilight custom defensive / raid cooldowns
+		93037, 93275, 96710, 97806, 451275,
 	}
 
 	--> spellid = {cooldown, duration}
 	_detalhes.DefensiveCooldownSpells = {
-		-- Death Knigh
+		-- Death Knight
 		[55233] = {60, 10}, -- Vampiric Blood
 		[49222] = {60, 300}, -- Bone Shield
-		[48792] = {180, 12}, -- Icebound Fortitude
+		[48792] = {120, 12}, -- Icebound Fortitude
 		[48743] = {120, 0}, -- Death Pact
-		[49039] = {12, 10}, -- Lichborne
-		["DEATHKNIGHT"] = {55233, 49222, 48707, 48792, 48743, 49039, 48743, 51052},
+		[48707] = {45, 8}, -- Anti-Magic Shell
+		[51052] = {120, 10}, -- Anti-Magic Zone
+		[49039] = {60, 10}, -- Lichborne
+		[51271] = {60, 15}, -- Unbreakable Armor
+		["DEATHKNIGHT"] = classless_defensive_cooldowns,
 
 		-- Druid
 		[62606] = {1.5, 6}, -- Savage Defense
-		[61336] = {180, 12}, -- Survival Instincts
-		[22812] = {60, 12}, -- Barkskin
-		["DRUID"] = {
-			55233, 49222, 48707, 48792, 48743, 49039, 48743, 51052
-			, 62606, 61336, 22812, 740, 22842
-			, 19263
-			, 45438
-			, 86659, 31850, 498, 642, 6940, 1022, 1038, 633, 31821
-			, 47788, 47585, 33206, 62618, 109964, 64843
-			, 1966, 31224, 5277, 1856, 76577
-			, 6229
-			, 871, 12975, 23920, 2565
-		},
+		[61336] = {180, 20}, -- Survival Instincts
+		[22812] = {60, 8}, -- Barkskin
+		["DRUID"] = classless_defensive_cooldowns,
 
 		-- Hunter
-		[19263] = {120, 5}, -- Deterrence
-		["HUNTER"] = {19263},
+		[19263] = {60, 12}, -- Deterrence
+		["HUNTER"] = classless_defensive_cooldowns,
 
 		-- Mage
-		[45438] = {300, 12}, -- Ice Block
-		["MAGE"] = {45438},
+		[45438] = {120, 10}, -- Ice Block
+		["MAGE"] = classless_defensive_cooldowns,
 
 		-- Paladin
-		[498] = {60, 10}, -- Divine Protection
-		[642] = {300, 8}, -- Divine Shield
+		[450074] = {300, 8}, -- Guardian of Ancient Kings
+		[498] = {90, 8}, -- Divine Protection
+		[642] = {300, 12}, -- Divine Shield
 		[6940] = {120, 12}, -- Hand of Sacrifice
-		[1022] = {300, 10}, -- Hand of Protection
+		[10278] = {300, 10}, -- Hand of Protection
+		[1022] = {300, 6}, -- Hand of Protection (Rank 1)
 		[1038] = {120, 10}, -- Hand of Salvation
-		["PALADIN"] = {86659, 31850, 498, 642, 6940, 1022, 1038, 633, 31821},
+		[64205] = {120, 10}, -- Divine Sacrifice
+		[48788] = {1200, 0}, -- Lay on Hands
+		["PALADIN"] = classless_defensive_cooldowns,
 
 		-- Priest
 		[47788] = {180, 10}, -- Guardian Spirit
 		[47585] = {120, 6}, -- Dispersion
 		[33206] = {180, 8}, -- Pain Suppression
-		["PRIEST"] = {47788, 47585, 33206, 62618, 109964, 64843},
+		[64843] = {60, 8}, -- Divine Hymn
+		[64901] = {120, 8}, -- Hymn of Hope
+		["PRIEST"] = classless_defensive_cooldowns,
 
 		-- Rogue
 		[1966] = {1.5, 5}, -- Feint
-		[31224] = {60, 5}, -- Cloak of Shadows
-		[5277] = {180, 15}, -- Evasion
-		[1856] = {120, 0}, -- Vanish
-		["ROGUE"] = {1966, 31224, 5277, 1856, 76577},
+		[31224] = {90, 5}, -- Cloak of Shadows
+		[26669] = {60, 8}, -- Evasion
+		[5277] = {180, 15}, -- Evasion (Rank 1)
+		[26889] = {120, 10}, -- Vanish
+		[1856] = {180, 10}, -- Vanish (Rank 1)
+		["ROGUE"] = classless_defensive_cooldowns,
 
 		-- Shaman
 		[30823] = {60, 15}, -- Shamanistic Rage
-		["SHAMAN"] = {30823},
+		[16190] = {120, 10}, -- Mana Tide Totem
+		["SHAMAN"] = classless_defensive_cooldowns,
 
 		-- Warlock
-		["WARLOCK"] = {6229},
+		[47891] = {30, 30}, -- Shadow Ward
+		["WARLOCK"] = classless_defensive_cooldowns,
 
 		-- Warrior
-		[871] = {180, 12}, -- Shield Wall
-		[12975] = {180, 20}, -- Last Stand
-		[23920] = {25, 5}, -- Spell Reflection
-		["WARRIOR"] = {871, 12975, 23920, 2565}
+		[871] = {90, 8}, -- Shield Wall
+		[12975] = {90, 15}, -- Last Stand
+		[23920] = {20, 5}, -- Spell Reflection
+		[2565] = {60, 10}, -- Shield Block
+		[55694] = {120, 10}, -- Enraged Regeneration
+		["WARRIOR"] = classless_defensive_cooldowns,
+
+		-- Hour of Twilight custom defensive / raid cooldowns
+		[93037] = {30, 10}, -- Abyssal Vessel
+		[93275] = {20, 10}, -- Chrono Shield
+		[96710] = {120, 10}, -- Phoenix Rebirth
+		[97806] = {120, 12}, -- Ignore Pain
+		[451275] = {90, 6}, -- Vanguard's Mantle
 	}
 
 	_detalhes.HarmfulSpells = {

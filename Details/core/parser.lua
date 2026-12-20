@@ -44,6 +44,7 @@ local _GetSpellInfo = _detalhes.getspellinfo --details api
 local escudo = _detalhes.escudos --details local
 local parser = _detalhes.parser --details local
 local absorb_spell_list = _detalhes.AbsorbSpells --details local
+local absorb_spell_schools = _detalhes.AbsorbSpellSchools --details local
 local fire_ward_absorb_list = _detalhes.MageFireWardSpells
 local frost_ward_absorb_list = _detalhes.MageFrostWardSpells
 local shadow_ward_absorb_list = _detalhes.WarlockShadowWardSpells
@@ -117,7 +118,15 @@ local reflection_dispels = {} --active reflecting dispels
 local reflection_spellid = {
 	--> we can track which spell caused the reflection
 	--> this is used to credit this aura as the one doing the damage
-	[23920] = true, --warrior spell reflection
+	[23920] = true, -- warrior spell reflection
+	[24417] = true, -- Sheen of Zanza (consumable reflect)
+	[30003] = true, -- Sheen of Zanza (triggered reflect aura)
+	[30331] = true, -- Sheen of Zanza (permanent buff)
+	[90372] = true, -- Ignaeus' Blessing
+	[450044] = true, -- Anti-Magic Shield (reflect)
+	[451547] = true, -- Blood Ward
+	[451718] = true, -- Spell Reflection
+	[460797] = true, -- Spell Reflection
 }
 local reflection_dispelid = {
 	--> some dispels also reflect, and we can track them
@@ -165,10 +174,25 @@ local RAID_TARGET_FLAGS = {
 
 --> spellIds override
 local override_spellId = {
-	[27576] = 5374, --rogue mutilate
+	[27576] = 5374, -- rogue mutilate (rank 1)
+	[34415] = 34414, -- rogue mutilate (rank 2 OH -> MH)
+	[34417] = 34416, -- rogue mutilate (rank 3 OH -> MH)
+	[34418] = 34419, -- rogue mutilate (rank 4 OH -> MH)
+	[48661] = 48662, -- rogue mutilate (rank 5 OH -> MH)
+	[48664] = 48665, -- rogue mutilate (rank 6 OH -> MH)
 
 	[32175] = 17364, -- shaman Stormstrike(from Turkar on github)
 	[32176] = 17364, -- shaman Stormstrike
+
+	-- Hour of Twilight dual-wield mainhand/offhand merges
+	[96542] = 96541, -- Stormslash (MH)
+	[96543] = 96541, -- Stormslash (OH)
+	[96601] = 96600, -- Obliterate (MH)
+	[96602] = 96600, -- Obliterate (OH)
+	[96611] = 96610, -- Lingering Strike (MH)
+	[96612] = 96610, -- Lingering Strike (OH)
+	[96634] = 96633, -- Mana Seeking Strike (OH)
+	[96635] = 96633, -- Mana Seeking Strike (MH)
 }
 
 local bitfield_debuffs_ids = _detalhes.BitfieldSwapDebuffsIDs
@@ -1297,6 +1321,14 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 			return false
 		end
 
+		-- Magic Ward (replaces Fire Ward)
+		if spellA == 180198 then
+			return true
+		end
+		if spellB == 180198 then
+			return false
+		end
+
 		-- sacred shield
 		if spellA == 58597 then
 			return true
@@ -1382,6 +1414,12 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 				if (_bit_band(spelltype, 0x20) == spelltype) then
 					found_absorb = absorb
 					break -- exit since wards are priority
+				end
+			-- check school-restricted barriers (magic-only or physical-only)
+			elseif absorb_spell_schools[absorb.spellid] then
+				if (not spelltype or spelltype == 0 or _bit_band(spelltype, absorb_spell_schools[absorb.spellid]) == spelltype) then
+					found_absorb = absorb
+					break
 				end
 			else
 				found_absorb = absorb

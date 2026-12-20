@@ -1,0 +1,8 @@
+Source: FirstParty
+Id: details
+Name: Details!
+Version: v0.22
+MainFolder: Details
+Folders: Details,Details_3DModelsPaths,Details_ChartViewer,Details_DataStorage,Details_DeathGraphs,Details_EncounterDetails,Details_SunderCount,Details_TimeLine,Details_TinyThreat
+Installed: 2026-12-17T14:59:37.7884963+00:00
+Adopted: False

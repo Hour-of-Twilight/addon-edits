@@ -485,11 +485,55 @@ do
 
 	--> constants
 		--[[global]] DETAILS_HEALTH_POTION_LIST = {
-			[22836] = true, -- [Major Dreamless Sleep Potion]
+			-- WotLK / TBC healing & rejuvenation potions
+			[28504] = true, -- [Major Dreamless Sleep]
 			[28495] = true, -- [Super Healing Potion]
 			[28517] = true, -- [Super Rejuvenation Potion]
 			[22729] = true, -- [Major Rejuvenation Potion]
+			[38908] = true, -- [Fel Regeneration Potion]
+			[43185] = true, -- [Healing Potion] (Runic Healing Potion)
+			[53750] = true, -- [Crazy Alchemist's Potion]
+			[53753] = true, -- [Nightmare Slumber]
+			[53761] = true, -- [Powerful Rejuvenation Potion]
+			[67486] = true, -- [Healing Potion Injector]
+			-- Healthstones (all ranks & improved talent variants)
+			[6262] = true, -- [Minor Healthstone]
+			[23468] = true, -- [Minor Healthstone]
+			[23469] = true, -- [Minor Healthstone]
+			[6263] = true, -- [Lesser Healthstone]
+			[23470] = true, -- [Lesser Healthstone]
+			[23471] = true, -- [Lesser Healthstone]
+			[5720] = true, -- [Healthstone]
+			[23472] = true, -- [Healthstone]
+			[23473] = true, -- [Healthstone]
+			[5723] = true, -- [Greater Healthstone]
+			[23474] = true, -- [Greater Healthstone]
+			[23475] = true, -- [Greater Healthstone]
+			[11732] = true, -- [Major Healthstone]
+			[23476] = true, -- [Major Healthstone]
+			[23477] = true, -- [Major Healthstone]
 			[27235] = true, -- [Master Healthstone]
+			[27236] = true, -- [Master Healthstone]
+			[27237] = true, -- [Master Healthstone]
+			[47872] = true, -- [Master Healthstone] (Fel)
+			[47873] = true, -- [Master Healthstone] (Fel 1/2)
+			[47874] = true, -- [Master Healthstone] (Fel 2/2)
+			[47875] = true, -- [Master Healthstone] (Demonic)
+			[47876] = true, -- [Master Healthstone] (Demonic 1/2)
+			[47877] = true, -- [Master Healthstone] (Demonic 2/2)
+			-- Hour of Twilight custom healing potions
+			[90241] = true, -- [Healing Potion] (% health)
+			[91046] = true, -- [Diamond Flask]
+			[98010] = true, -- [Restore Health]
+			[98011] = true, -- [Restore Health]
+			[98012] = true, -- [Restore Health]
+			[98013] = true, -- [Restore Health]
+			[98014] = true, -- [Pure Health Potion]
+			[98015] = true, -- [Hardened Healing Potion]
+			[98016] = true, -- [Nimble Healing Potion]
+			[98017] = true, -- [Healing Potion of Foresight]
+			[98018] = true, -- [Fortified Healing Potion]
+			[98019] = true, -- [Chromatic Healing Potion]
 		}
 		--[[global]] DETAILS_HEALTH_POTION_ID = 28495 -- 22829 itemid
 		--[[global]] DETAILS_REJU_POTION_ID = 28517--22850
