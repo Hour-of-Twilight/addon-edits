@@ -8,6 +8,7 @@ This file summarizes Sattva's documented 3.3.5 backport history and the changes 
 - Added the HoT item-upgrade indicator, using the client's tracked equipment slots and matching its arrow art and placement. Refreshes on HoT item-level updates and clears when disabled.
 - Used `TrueLevel` for character-level item color comparisons where HoT's `UnitLevel` reports item level.
 - Added a bank-specific virtual-stack policy, separate from trading; existing profiles inherit their trading choice until a bank choice is saved. Disabled merging non-stackable items by default.
+- Added an Account Bank button to the AdiBags bank window that toggles the panel and marks its launch as coming from the bank frame so opening it does not close the banker session.
 - Made the New Items filter directly enableable in its options, clear glows when disabled, and avoid unnecessary resets and full filter redispatches when bags reopen.
 - Limited automatic junk classification to poor-quality items, routed items labeled Junk into Miscellaneous, retained user include/exclude lists, and removed redundant default overrides.
 - Enabled subclass sections by default for consumables, gems, glyphs, miscellaneous items, recipes, and trade goods; adjusted quest-filter ordering. Section widths now accommodate their header text.

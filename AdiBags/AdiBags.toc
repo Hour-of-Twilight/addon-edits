@@ -57,5 +57,6 @@ modules\SectionVisibilityDropdown.lua
 modules\ItemLevel.lua
 modules\ItemUpgrade.lua
 modules\BankSwitcher.lua
+modules\AccountBank.lua
 
 DefaultFilters.lua

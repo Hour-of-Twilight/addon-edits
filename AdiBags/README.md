@@ -12,7 +12,7 @@ AdiBags HoT is a 3.3.5 backport and Hour of Twilight-maintained edition of AdiBa
 - Item search and sorting, bag tidy and replacement controls, an equipped-bag panel, and character-token display.
 - Manual and anchored layouts, plus an LDB data source for free bag space.
 - Item-level display, armor grouping by type and primary attribute, and HoT-compatible item-upgrade indicators.
-- Independent virtual-stack settings for trading and the bank.
+- An Account Bank button in the AdiBags bank window that opens or closes the panel, plus independent virtual-stack settings for trading and the bank.
 
 The character-money frame and bank-slot purchase prices are intentionally omitted for the HoT client.
 
