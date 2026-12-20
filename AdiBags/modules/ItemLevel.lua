@@ -441,7 +441,8 @@ do
 	
 	colorSchemes.level = function(level, quality, reqLevel, equipabble)
 		if not equipabble then return 1,1,1 end
-		local playerLevel = UnitLevel('player')
+		-- HoT: UnitLevel returns item level; use TrueLevel for character-level colors.
+		local playerLevel = (TrueLevel or UnitLevel)('player')
 		if playerLevel == _G.MAX_PLAYER_LEVEL then
 			-- Use the item level range for that level
 			local minLevel, maxLevel = unpack(maxLevelRanges[playerLevel])

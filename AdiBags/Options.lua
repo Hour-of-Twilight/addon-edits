@@ -194,6 +194,10 @@ do
 			extendedOptions.desc = module.uiDesc
 			extendedOptions.type = "group"
 			extendedOptions.order = 1000 + data.count
+			-- HoT: keep the New Items filter selectable so it can be re-enabled.
+			if module.filterName == 'NewItem' then
+				extendedOptions.disabled = false
+			end
 			data.options[name] = extendedOptions
 
 			if module.uiDesc then
@@ -570,11 +574,33 @@ function addon:GetOptions()
 							},
 							notWhenTrading = {
 								name = L['When trading:'],
-								desc = L["Change stacking at merchants', auction house, bank, mailboxes or when trading."],
+								desc = L["Change stacking at merchants', auction house, mailboxes or when trading."],
 								order = 40,
 								width = 'double',
 								type = 'select',
 								arg = {'virtualStacks', 'notWhenTrading'},
+								values = {
+									L['Keep all stacks together.'],
+									L['Separate unstackable items.'],
+									L['Separate incomplete stacks.'],
+									L['Show every distinct item stacks.'],
+								},
+								disabled = function(info)
+									return info.handler:IsDisabled(info) or not (addon.db.profile.virtualStacks.stackable or addon.db.profile.virtualStacks.others)
+								end
+							},
+							-- HoT: let bank virtual stacks use an independent policy.
+							notWhenBank = {
+								name = L['When using Bank:'],
+								desc = L["Change stacking while the bank is open."],
+								order = 50,
+								width = 'double',
+								type = 'select',
+								arg = {'virtualStacks', 'notWhenBank'},
+								get = function()
+									local stacks = addon.db.profile.virtualStacks
+									return stacks.notWhenBank or stacks.notWhenTrading
+								end,
 								values = {
 									L['Keep all stacks together.'],
 									L['Separate unstackable items.'],

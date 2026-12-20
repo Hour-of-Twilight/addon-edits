@@ -171,7 +171,8 @@ local DEFAULT_SETTINGS = {
 		virtualStacks = {
 			['*'] = false,
 			freeSpace = true,
-			others = true,
+			-- HoT: keep differently rolled unstackable items separate.
+			others = false,
 			stackable = true,
 			notWhenTrading = 4,
 		},
@@ -638,7 +639,7 @@ do
 			local old = current
 			current = new
 			self.atBank = (current == "BANKFRAME")
-			if self.db.profile.virtualStacks.notWhenTrading then
+			if self.db.profile.virtualStacks.notWhenTrading or self.db.profile.virtualStacks.notWhenBank then
 				self:SendMessage('AdiBags_FiltersChanged', 0)
 			end
 			self:SendMessage('AdiBags_InteractingWindowChanged', new, old)
@@ -1163,8 +1164,16 @@ function addon:ShouldStack(slotData)
 	end
 	local window, unstack = self:GetInteractingWindow(), 0
 	if window then
-		unstack = conf.notWhenTrading
-		if unstack >= 4 and window ~= "BANKFRAME" then
+		if window == "BANKFRAME" then
+			-- HoT: use an independent bank policy; legacy profiles inherit the trading setting.
+			unstack = conf.notWhenBank
+			if unstack == nil then
+				unstack = conf.notWhenTrading
+			end
+		else
+			unstack = conf.notWhenTrading
+		end
+		if unstack >= 4 then
 			return
 		end
 	end

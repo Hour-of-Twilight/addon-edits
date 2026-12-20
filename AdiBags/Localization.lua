@@ -119,7 +119,8 @@ L["Bags"] = true
 L["By category, subcategory, quality and item level (default)"] = true
 L["By name"] = true
 L["By quality and item level"] = true
-L["Change stacking at merchants', auction house, bank, mailboxes or when trading."] = true
+L["Change stacking at merchants', auction house, mailboxes or when trading."] = true
+L["Change stacking while the bank is open."] = true
 L["Check this to display a bag type tag in the top left corner of items."] = true
 L["Check this to display a colored border around items, based on item quality."] = true
 L["Check this to display an indicator on quest items."] = true
@@ -172,6 +173,7 @@ L["Use this to adjust the quality-based border opacity. 100% means fully opaque.
 L["Virtual stacks display in one place items that actually spread over several bag slots."] = true
 L["Virtual stacks"] = true
 L["When trading:"] = true
+L["When using Bank:"] = true
 
 -- modules/CurrencyFrame.lua
 L["Currencies to show"] = true

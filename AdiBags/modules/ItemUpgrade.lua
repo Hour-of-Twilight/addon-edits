@@ -1,4 +1,4 @@
--- Item-level upgrade highlighting for clients that expose the equipment item-level APIs.
+-- HoT: show upgrade highlights using the client's tracked equipment slots and item-level APIs.
 local addonName, addon = ...
 
 local _G = _G
@@ -33,13 +33,15 @@ local function GetUpgradeInfo(link)
 	local slotId = _G.ConvertEquipSlotStringToNumericId(equipLoc)
 	if not slotId then return end
 
+	-- HoT: only show arrows for slots tracked by the client.
+	if not IsTrackedSlot(slotId) then return end
+
 	local equippedLevel = _G.GetMaxItemLevelForSlot(slotId)
 	if not equippedLevel or equippedLevel == 0 then
 		equippedLevel = _G.GetCurrentItemLevelForSlot(slotId) or 0
 	end
 
-	local tracked = IsTrackedSlot(slotId)
-	if itemLevel <= equippedLevel or (equippedLevel <= 0 and not tracked) then return end
+	if itemLevel <= equippedLevel then return end
 	return {
 		difference = itemLevel - equippedLevel,
 		itemLevel = itemLevel,
@@ -52,16 +54,15 @@ function mod:UpdateButton(event, button)
 	if not button or not button.GetItemLink then return end
 	local info = GetUpgradeInfo(button:GetItemLink())
 	button.upgradeInfo = info
-
-	-- ItemButton.lua already owns and draws upgradeTexture based on isUpgrade.
-	-- Reuse that texture rather than adding a second arrow overlay.
 	button.isUpgrade = not not info
 	if button.isUpgrade then
 		if not button.upgradeTexture then
+			-- HoT: match the upgrade arrow's art, size, tint, and placement.
 			local texture = button:CreateTexture(nil, 'OVERLAY')
-			texture:SetTexture([[Interface\AddOns\AdiBags\assets\UpgradeArrow.tga]])
-			texture:SetPoint('TOPLEFT', button.IconTexture or button, 10, -2)
-			texture:SetSize(18, 18)
+			texture:SetTexture([[Interface\CraftingFrame\UpgradeArrow]])
+			texture:SetSize(13, 15)
+			texture:SetPoint('TOPLEFT', button.IconTexture, 2, -2)
+			texture:SetVertexColor(0, 1, 0, 0.9)
 			button.upgradeTexture = texture
 		end
 		button.upgradeTexture:Show()
@@ -70,8 +71,36 @@ function mod:UpdateButton(event, button)
 	end
 end
 
+function mod:HOT_ITEM_LEVEL_UPDATE()
+	-- HoT: item levels refresh after loading screens and equipment changes.
+	self:SendMessage('AdiBags_UpdateAllButtons')
+end
+
+function mod:OnDisable()
+	-- HoT: clear upgrade state immediately when this module is disabled.
+	for _, bag in addon:IterateDefinedBags() do
+		local frame = bag.frame
+		if frame then
+			for _, button in pairs(frame.buttons) do
+				if button:IsStack() then
+					button = button:GetRealButton()
+				end
+				if button then
+					button.isUpgrade = nil
+					button.upgradeInfo = nil
+					if button.upgradeTexture then
+						button.upgradeTexture:Hide()
+					end
+				end
+			end
+		end
+	end
+end
+
 function mod:OnEnable()
 	self:RegisterMessage('AdiBags_UpdateButton', 'UpdateButton')
+	-- HoT: this event is absent on clients without HoT's item-level support.
+	pcall(self.RegisterEvent, self, 'HOT_ITEM_LEVEL_UPDATE')
 	self:SendMessage('AdiBags_UpdateAllButtons')
 
 	if not self.tooltipHooked then

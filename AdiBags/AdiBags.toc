@@ -1,13 +1,7 @@
 ## Interface: 30300
-## X-GitHub-Repository: Bengele2/addon-edits
-## X-GitHub-Project-Homepage: https://github.com/Bengele2/addon-edits
-## X-GitHub-Project-Licence: MIT
-## X-GitHub-Project-Issues: https://github.com/Bengele2/addon-edits/issues
-## X-GitHub-Project-Download: https://github.com/Bengele2/addon-edits/archive/refs/heads/master.zip
-
 ## Title: AdiBags
 ## Notes: AdiBags backport with improved UI and features for WoW 3.3.5.
-## Author: bengel2
+## Author: Adirelle, Sattva, bengel2
 ## Version: 3.3.5
 ## SavedVariables: AdiBagsDB
 ## OptionalDeps: LibStub, CallbackHandler-1.0, Ace3, LibBabble-Inventory-3.0, AdiDebug, LibSharedMedia-3.0, Scrap, BrainDead, ProfessionsVault, Masque
@@ -54,7 +48,7 @@ modules\DataSource.lua
 modules\SearchHighlight.lua
 modules\NewItemTracking.lua
 modules\TidyBags.lua
-modules\MoneyFrame.lua
+# -- HoT: no money on Hour of Twilight. MoneyFrame.lua is intentionally not loaded.
 modules\FilterOverride.lua
 modules\Junk.lua
 modules\CurrencyFrame.lua

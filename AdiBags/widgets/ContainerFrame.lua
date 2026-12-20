@@ -720,11 +720,11 @@ function containerProto:OnShow()
 	containerParentProto.OnShow(self)
 end
 
+-- HoT: don't force a full filter redispatch every time bags reopen.
 function containerProto:OnHide()
 	containerParentProto.OnHide(self)
 	PlaySound(self.isBank and "igMainMenuClose" or "igBackPackClose")
 	self:PauseUpdates()
-	self.filtersChanged = true
 	self:UnregisterAllEvents()
 	self:UnregisterAllMessages()
 	self:UnregisterAllBuckets()

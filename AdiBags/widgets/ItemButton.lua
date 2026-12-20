@@ -103,7 +103,12 @@ function buttonProto:OnRelease()
     self.texture = nil
     self.bagFamily = nil
     self.stack = nil
+    -- HoT: clear upgrade-arrow state when a recycled button is released.
     self.isUpgrade = nil
+    self.upgradeInfo = nil
+    if self.upgradeTexture then
+        self.upgradeTexture:Hide()
+    end
     self.isDowngrade = nil
     self.beingSold = nil
     -- Reset Masque flags on button release
@@ -297,22 +302,6 @@ function buttonProto:Update()
         self.Stock:Show()
     else
         self.Stock:Hide()
-    end
-
-    ------------------------------------------------------------
-    -- 1) upgrade‐overlay (lazy create + show/hide)
-    ------------------------------------------------------------
-    if self.isUpgrade then
-        if not self.upgradeTexture then
-            local t = self:CreateTexture(nil, "OVERLAY")
-            t:SetTexture([[Interface\AddOns\AdiBags\assets\UpgradeArrow.tga]])
-            t:SetPoint("TOPLEFT", self.IconTexture, 10, -2)
-            t:SetSize(18, 18)
-            self.upgradeTexture = t
-        end
-        self.upgradeTexture:Show()
-    elseif self.upgradeTexture then
-        self.upgradeTexture:Hide()
     end
 
     ------------------------------------------------------------

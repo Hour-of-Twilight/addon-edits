@@ -244,21 +244,27 @@ function addon:SetupDefaultFilters()
             { 'ITEM_MOD_INTELLECT_SHORT', L['Int'] },
             { 'ITEM_MOD_SPIRIT_SHORT', L['Spi'] },
         }
+        -- HoT: cache per-link stats to avoid repeated allocations during bag refreshes.
+        local primaryStatCache = {}
         local function getPrimaryStat(itemLink)
             if not GetItemStats or not itemLink then
                 return
             end
+            local cached = primaryStatCache[itemLink]
+            if cached ~= nil then
+                return cached or nil
+            end
             local stats = GetItemStats(itemLink)
+            if not stats then return end
             local primaryStat, primaryValue
-            if stats then
-                for i = 1, #primaryStats do
-                    local stat = primaryStats[i]
-                    local value = stats[stat[1]]
-                    if value and value > (primaryValue or 0) then
-                        primaryStat, primaryValue = stat[2], value
-                    end
+            for i = 1, #primaryStats do
+                local stat = primaryStats[i]
+                local value = stats[stat[1]]
+                if value and value > (primaryValue or 0) then
+                    primaryStat, primaryValue = stat[2], value
                 end
             end
+            primaryStatCache[itemLink] = primaryStat or false
             return primaryStat
         end
 

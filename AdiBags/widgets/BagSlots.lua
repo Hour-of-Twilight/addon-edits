@@ -11,19 +11,15 @@ local L = addon.L
 local _G = _G
 local BACKPACK_CONTAINER = _G.BACKPACK_CONTAINER
 local band = _G.bit.band
-local BankFrame = _G.BankFrame
 local BANK_BAG = _G.BANK_BAG
 local BANK_BAG_PURCHASE = _G.BANK_BAG_PURCHASE
 local BANK_CONTAINER = _G.BANK_CONTAINER
 local ClearCursor = _G.ClearCursor
 local ContainerIDToInventoryID = _G.ContainerIDToInventoryID
-local COSTS_LABEL = _G.COSTS_LABEL
 local CreateFrame = _G.CreateFrame
 local CursorHasItem = _G.CursorHasItem
 local CursorUpdate = _G.CursorUpdate
 local GameTooltip = _G.GameTooltip
-local GetBankSlotCost = _G.GetBankSlotCost
-local GetCoinTextureString = _G.GetCoinTextureString
 local GetContainerItemID = _G.GetContainerItemID
 local GetContainerItemInfo = _G.GetContainerItemInfo
 local GetContainerNumFreeSlots = _G.GetContainerNumFreeSlots
@@ -353,17 +349,15 @@ function bankButtonProto:UpdateStatus()
 		self.tooltipText = BANK_BAG
 	else
 		SetItemButtonTextureVertexColor(self, 1, 0.1, 0.1)
-		local cost = GetBankSlotCost(bankSlot)
+		-- HoT: no money on Hour of Twilight.
 		if bankSlot == numSlots + 1 then
-			BankFrame.nextSlotCost = cost
 			self.tooltipText = strjoin("",
 				BANK_BAG_PURCHASE, "\n",
-				COSTS_LABEL, " ", GetCoinTextureString(cost), "\n",
 				L["Click to purchase"]
 			)
 			self.toPurchase = true
 		else
-			self.tooltipText = strjoin("", BANK_BAG_PURCHASE, "\n", COSTS_LABEL, " ", GetCoinTextureString(cost))
+			self.tooltipText = BANK_BAG_PURCHASE
 		end
 	end
 end

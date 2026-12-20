@@ -91,6 +91,7 @@ function mod:OnDisable()
 			bag.button:Hide()
 		end
 	end
+	-- HoT: disabling this filter must also clear active new-item glows.
 	for _, glow in pairs(glows) do
 		glow:Hide()
 	end
@@ -141,6 +142,20 @@ end
 
 function mod:GetOptions()
 	return {
+		enabled = {
+			name = L['Enabled'],
+			desc = L['Check to enable this filter.'],
+			type = 'toggle',
+			order = 5,
+			get = function()
+				return addon.db.profile.filters[self.moduleName]
+			end,
+			set = function(_, value)
+				addon.db.profile.filters[self.moduleName] = value
+				if value then self:Enable() else self:Disable() end
+			end,
+			disabled = false,
+		},
 		showGlow = {
 			name = L['New item highlight'],
 			type = 'toggle',
@@ -326,10 +341,14 @@ end
 function mod:Reset(name)
 	local bag = bags[name]
 	self:Debug('Reset', name)
+	-- HoT: only re-filter when there were new items to clear.
+	local hadNewItems = next(bag.newItems) ~= nil
 	wipe(bag.counts)
 	wipe(bag.newItems)
 	bag.first = true
-	bag.updated = true
+	if hadNewItems then
+		bag.updated = true
+	end
 	self:UpdateBags(bag.bagIds, event)
 end
 

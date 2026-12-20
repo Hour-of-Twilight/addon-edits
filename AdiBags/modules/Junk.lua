@@ -46,8 +46,6 @@ end})
 function mod:OnInitialize()
 	self.db = addon.db:RegisterNamespace(self.moduleName, DEFAULTS)
 	prefs = self.db.profile
-	prefs.sources['*'] = false
-	prefs.exclude[6948] = nil
 end
 
 function mod:OnEnable()
