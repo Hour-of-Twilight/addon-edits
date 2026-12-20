@@ -641,6 +641,7 @@ do
 			local old = current
 			current = new
 			self.atBank = (current == "BANKFRAME")
+			-- HoT: refresh filters when either the trading or bank stacking policy is active.
 			if self.db.profile.virtualStacks.notWhenTrading or self.db.profile.virtualStacks.notWhenBank then
 				self:SendMessage('AdiBags_FiltersChanged', 0)
 			end

@@ -304,6 +304,7 @@ function buttonProto:Update()
         self.Stock:Hide()
     end
 
+    -- HoT: upgrade-arrow rendering is handled by the ItemUpgrade module.
     ------------------------------------------------------------
     -- 2) sell‐overlay (lazy create + show/hide)
     ------------------------------------------------------------
