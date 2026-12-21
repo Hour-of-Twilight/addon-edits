@@ -325,6 +325,7 @@ function _detalhes:EntrarEmCombate(...)
 	_detalhes:CatchRaidBuffUptime("BUFF_UPTIME_IN")
 	_detalhes:CatchRaidDebuffUptime("DEBUFF_UPTIME_IN")
 	_detalhes:UptadeRaidMembersCache()
+	_detalhes:ScanAllUnitsAbsorbs()
 
 	--> we already have boss information? build .is_boss table
 	if _detalhes.encounter_table.id and _detalhes.encounter_table["start"] and not _detalhes.encounter_table["end"] then
@@ -486,12 +487,8 @@ function _detalhes:SairDoCombate(bossKilled, from_encounter_end)
 	end
 
 	--> lock timers
+	_detalhes.parser:FlushPendingAbsorbs()
 	_detalhes.tabela_vigente:TravarTempos()
-
-	--> get waste shields
---	if _detalhes.close_shields then
---		_detalhes:CloseShields(_detalhes.tabela_vigente)
---	end
 
 	--> salva hora, minuto, segundo do fim da luta
 	_detalhes.tabela_vigente:seta_data(_detalhes._detalhes_props.DATA_TYPE_END)

@@ -272,6 +272,10 @@ function atributo_heal:RefreshWindow (instancia, tabela_do_combate, forcar, expo
 		if (sub_atributo == 2) then --hps
 			local combat_time = instancia.showing:GetCombatTime()
 			total = atributo_heal:ContainerRefreshHps (conteudo, combat_time)
+		elseif (sub_atributo == 7) then
+			for i = 1, amount do
+				total = total + conteudo[i][keyName]
+			end
 		else
 			--> pega o total ja aplicado na tabela do combate
 			total = tabela_do_combate.totals [class_type]
@@ -898,41 +902,6 @@ function atributo_heal:RefreshBarra (esta_barra, instancia, from_resize)
 
 end
 
-function _detalhes:CloseShields (combat)
-
-	local escudos = _detalhes.escudos
-	local container = combat[2]
-	local time = time()
-	local parser = _detalhes.parser
-	local GetSpellInfo = GetSpellInfo --no colocar no cache de spells
-
-	for alvo_name, spellid_table in _pairs (escudos) do
-
-		local tgt = container:PegarCombatente (_, alvo_name)
-		if (tgt) then
-
-			for spellid, owner_table in _pairs (spellid_table) do
-
-				local spellname = GetSpellInfo (spellid)
-				for owner, amount in _pairs (owner_table) do
-
-					if (amount > 0) then
-						local obj = container:PegarCombatente (_, owner)
-						if (obj) then
-							parser:heal ("SPELL_AURA_REMOVED", time, obj.serial, owner, obj.flag_original, tgt.serial, alvo_name, tgt.flag_original, spellid, spellname, nil, 0, _math_ceil (amount), 0, 0, nil, true)
-						end
-					end
-
-				end
-			end
-
-		end
-
-	end
-
-	--escudo [alvo_name] [spellid] [who_name]
-end
-
 --------------------------------------------- // TOOLTIPS // ---------------------------------------------
 
 
@@ -1032,8 +1001,9 @@ function atributo_heal:ToolTip_HealingDenied (instancia, numero, barra, keydown)
 			end
 
 			local spellName, _, spellIcon = _GetSpellInfo (spellObject.id)
+			spellName = spellName or Loc ["STRING_UNKNOW"]
 
-			GameCooltip:AddLine (spellName .. ": ", FormatTooltipNumber (_, spellTotal) .. " (" .. _cstr ("%.1f", spellTotal / totalDenied) .."%)")
+			GameCooltip:AddLine (spellName .. ": ", FormatTooltipNumber (_, spellTotal) .. " (" .. _cstr ("%.1f", spellTotal / totalDenied * 100) .."%)")
 
 			GameCooltip:AddIcon (spellIcon, nil, nil, icon_size.W, icon_size.H, icon_border.L, icon_border.R, icon_border.T, icon_border.B)
 			_detalhes:AddTooltipBackgroundStatusbar()
@@ -1112,8 +1082,9 @@ function atributo_heal:ToolTip_HealingDenied (instancia, numero, barra, keydown)
 			end
 
 			local spellName, _, spellIcon = _GetSpellInfo (spellID)
+			spellName = spellName or Loc ["STRING_UNKNOW"]
 
-			GameCooltip:AddLine (spellName .. ": ", FormatTooltipNumber (_, spellTotal) .. " (" .. _cstr ("%.1f", spellTotal / totalDenied) .."%)")
+			GameCooltip:AddLine (spellName .. ": ", FormatTooltipNumber (_, spellTotal) .. " (" .. _cstr ("%.1f", spellTotal / totalDenied * 100) .."%)")
 
 			GameCooltip:AddIcon (spellIcon, nil, nil, icon_size.W, icon_size.H, icon_border.L, icon_border.R, icon_border.T, icon_border.B)
 			_detalhes:AddTooltipBackgroundStatusbar()
@@ -1122,14 +1093,14 @@ function atributo_heal:ToolTip_HealingDenied (instancia, numero, barra, keydown)
 
 	--healers denied
 
-		_detalhes:AddTooltipSpellHeaderText ("Healers", headerColor, #spellsSorted, [[Interface\TUTORIALFRAME\UI-TutorialFrame-LevelUp]], 0.10546875, 0.89453125, 0.05859375, 0.6796875)
-		_detalhes:AddTooltipHeaderStatusbar (r, g, b, barAlha)
-
 		local healersSorted = {}
 		for healerName, amount in _pairs (healersDenied) do
 			tinsert (healersSorted, {healerName, amount})
 		end
 		table.sort (healersSorted, _detalhes.Sort2)
+
+		_detalhes:AddTooltipSpellHeaderText ("Healers", headerColor, #healersSorted, [[Interface\TUTORIALFRAME\UI-TutorialFrame-LevelUp]], 0.10546875, 0.89453125, 0.05859375, 0.6796875)
+		_detalhes:AddTooltipHeaderStatusbar (r, g, b, barAlha)
 
 		for i = 1, #healersSorted do
 			local playerName, amountDenied = unpack (healersSorted [i])

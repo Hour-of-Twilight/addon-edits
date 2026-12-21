@@ -839,6 +839,7 @@
 
 		--> wipa container de escudos
 		_table_wipe (_detalhes.escudos)
+		_detalhes:WipeAbsorbCaches()
 
 		_detalhes.ultima_coleta = _detalhes._tempo
 

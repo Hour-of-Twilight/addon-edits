@@ -192,6 +192,7 @@ do
 
 		--> armazena os escudos - Shields information for absorbs
 			_detalhes.escudos = {}
+			_detalhes.heal_escudos = {}
 		--> armazena as funes dos frames - Frames functions
 			_detalhes.gump = _G ["DetailsFramework"]
 			function _detalhes:GetFramework()

@@ -1108,22 +1108,16 @@ Damage Update Status: @INSTANCEDAMAGESTATUS
 	elseif (msg == "sell") then
 
 		--sell gray
-		local c, i, n, v = 0
+		local i, n
 		for b = 0, 4 do
 			for s = 1, GetContainerNumSlots(b) do
 				i = {GetContainerItemInfo (b, s)}
 				n = i[7]
 				if n and string.find(n,"9d9d9d") then
-					v = {GetItemInfo(n)}
-					q = i[2]
-					c = c+v[11]*q
 					UseContainerItem (b, s)
-					print (n, q)
+					print (n, i[2])
 				end
 			end
-		end
-		if (type (GetUnitSubclass) ~= "function") then -- HoT: no money on Hour of Twilight; don't print a gold total
-			print(GetCoinText(c))
 		end
 
 		--sell green equip
