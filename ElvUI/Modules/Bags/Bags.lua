@@ -182,6 +182,11 @@ end
 
 function B:SearchReset()
 	SEARCH_STRING = ""
+	if B.AccountBankSearch then
+		B.AccountBankSearch:SetText(SEARCH)
+		B.AccountBankSearch:ClearFocus()
+		B:QueueAccountBankSearch()
+	end
 end
 
 function B:IsSearching()
@@ -219,10 +224,19 @@ function B:UpdateSearch()
 		search = ""
 	end
 
+	if search == prevSearch then return end
 	SEARCH_STRING = search
 
 	B:RefreshSearch()
 	B:SetGuildBankSearch(SEARCH_STRING)
+	if B.AccountBankSearch and AccountBankFrame:IsShown() then
+		-- HoT: keep the shared filter visible when both banks are open.
+		local text = search ~= "" and search or SEARCH
+		if self ~= B.AccountBankSearch then B.AccountBankSearch:SetText(text) end
+		if self ~= B.BagFrame.editBox then B.BagFrame.editBox:SetText(text) end
+		if B.BankFrame and self ~= B.BankFrame.editBox then B.BankFrame.editBox:SetText(text) end
+		B:QueueAccountBankSearch()
+	end
 end
 
 function B:OpenEditbox()
@@ -233,6 +247,8 @@ function B:OpenEditbox()
 end
 
 function B:ResetAndClear()
+	local wasSearching = B:IsSearching()
+	B:SearchReset()
 	B.BagFrame.editBox:SetText(SEARCH)
 	B.BagFrame.editBox:ClearFocus()
 
@@ -241,7 +257,11 @@ function B:ResetAndClear()
 		B.BankFrame.editBox:ClearFocus()
 	end
 
-	B:SearchReset()
+	-- HoT: SetText may not fire when another search box already shows the placeholder.
+	if wasSearching then
+		B:RefreshSearch()
+		B:SetGuildBankSearch("")
+	end
 end
 
 function B:SetSearch(query)
@@ -1196,6 +1216,29 @@ function B:VendorGrayCheck()
 	end
 end
 
+-- HoT: use the same search controls for bags, the bank and the account bank.
+local function CreateSearchBox(parent, name)
+	local box = CreateFrame("EditBox", name, parent)
+	box:SetFrameLevel(box:GetFrameLevel() + 2)
+	box:CreateBackdrop()
+	box.backdrop:Point("TOPLEFT", box, "TOPLEFT", -20, 2)
+	box:Height(15)
+	box:SetAutoFocus(false)
+	box:SetScript("OnEscapePressed", B.ResetAndClear)
+	box:SetScript("OnEnterPressed", function(eb) eb:ClearFocus() end)
+	box:SetScript("OnEditFocusGained", box.HighlightText)
+	box:SetScript("OnTextChanged", B.UpdateSearch)
+	box:SetScript("OnChar", B.UpdateSearch)
+	box:SetText(SEARCH)
+	box:FontTemplate()
+
+	box.searchIcon = box:CreateTexture(nil, "OVERLAY")
+	box.searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+	box.searchIcon:Point("LEFT", box.backdrop, "LEFT", E.Border + 1, -1)
+	box.searchIcon:Size(15)
+	return box
+end
+
 function B:ContructContainerFrame(name, isBank)
 	local strata = E.db.bags.strata or "DIALOG"
 
@@ -1382,26 +1425,9 @@ function B:ContructContainerFrame(name, isBank)
 		end)
 
 		--Search
-		f.editBox = CreateFrame("EditBox", name.."EditBox", f)
-		f.editBox:SetFrameLevel(f.editBox:GetFrameLevel() + 2)
-		f.editBox:CreateBackdrop()
-		f.editBox.backdrop:Point("TOPLEFT", f.editBox, "TOPLEFT", -20, 2)
-		f.editBox:Height(15)
+		f.editBox = CreateSearchBox(f, name.."EditBox")
 		f.editBox:Point("BOTTOMLEFT", f.holderFrame, "TOPLEFT", (E.Border * 2) + 18, E.Border * 2 + 2)
 		f.editBox:Point("RIGHT", f.purchaseBagButton, "LEFT", -5, 0) -- HoT: B:UpdateAccountBankButton moves it
-		f.editBox:SetAutoFocus(false)
-		f.editBox:SetScript("OnEscapePressed", B.ResetAndClear)
-		f.editBox:SetScript("OnEnterPressed", function(eb) eb:ClearFocus() end)
-		f.editBox:SetScript("OnEditFocusGained", f.editBox.HighlightText)
-		f.editBox:SetScript("OnTextChanged", B.UpdateSearch)
-		f.editBox:SetScript("OnChar", B.UpdateSearch)
-		f.editBox:SetText(SEARCH)
-		f.editBox:FontTemplate()
-
-		f.editBox.searchIcon = f.editBox:CreateTexture(nil, "OVERLAY")
-		f.editBox.searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-		f.editBox.searchIcon:Point("LEFT", f.editBox.backdrop, "LEFT", E.Border + 1, -1)
-		f.editBox.searchIcon:Size(15)
 	else
 		f.keyFrame = CreateFrame("Frame", name.."KeyFrame", f)
 		f.keyFrame:Point("TOPRIGHT", f, "TOPLEFT", -(E.PixelMode and 1 or 3), 0)
@@ -1500,26 +1526,9 @@ function B:ContructContainerFrame(name, isBank)
 		f.vendorGraysButton:SetScript("OnClick", B.VendorGrayCheck)
 
 		--Search
-		f.editBox = CreateFrame("EditBox", name.."EditBox", f)
-		f.editBox:SetFrameLevel(f.editBox:GetFrameLevel() + 2)
-		f.editBox:CreateBackdrop()
-		f.editBox.backdrop:Point("TOPLEFT", f.editBox, "TOPLEFT", -20, 2)
-		f.editBox:Height(15)
+		f.editBox = CreateSearchBox(f, name.."EditBox")
 		f.editBox:Point("BOTTOMLEFT", f.holderFrame, "TOPLEFT", (E.Border * 2) + 18, E.Border * 2 + 2)
 		f.editBox:Point("RIGHT", f.vendorGraysButton, "LEFT", -5, 0)
-		f.editBox:SetAutoFocus(false)
-		f.editBox:SetScript("OnEscapePressed", B.ResetAndClear)
-		f.editBox:SetScript("OnEnterPressed", function(eb) eb:ClearFocus() end)
-		f.editBox:SetScript("OnEditFocusGained", f.editBox.HighlightText)
-		f.editBox:SetScript("OnTextChanged", B.UpdateSearch)
-		f.editBox:SetScript("OnChar", B.UpdateSearch)
-		f.editBox:SetText(SEARCH)
-		f.editBox:FontTemplate()
-
-		f.editBox.searchIcon = f.editBox:CreateTexture(nil, "OVERLAY")
-		f.editBox.searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-		f.editBox.searchIcon:Point("LEFT", f.editBox.backdrop, "LEFT", E.Border + 1, -1)
-		f.editBox.searchIcon:Size(15)
 
 		--Currency
 		f.currencyButton = CreateFrame("Frame", nil, f)
@@ -1651,6 +1660,118 @@ function B:UpdateAccountBankButton()
 	f.editBox:ClearAllPoints()
 	f.editBox:Point("BOTTOMLEFT", f.holderFrame, "TOPLEFT", (E.Border * 2) + 18, E.Border * 2 + 2)
 	f.editBox:Point("RIGHT", enabled and f.accountBankButton or f.purchaseBagButton, "LEFT", -5, 0)
+end
+
+-- HoT: the account bank has its own slots, outside the bag/container API.
+local function AccountBankSlotMatches(tab, slot, results)
+	local id, _, item = GetAccountBankItemInfo(tab, slot)
+	if not id then return false end
+
+	-- The server returns a bare item string. Name searches need the full link.
+	local _, link = GetItemInfo(item or id)
+	if not link then
+		results.pending = true
+		return false
+	end
+	if results[link] == nil then
+		local ok, found = pcall(Search.Matches, Search, link, SEARCH_STRING)
+		results[link] = ok and found or false
+	end
+	return results[link]
+end
+
+local function RefreshAccountBankSearch(box, elapsed)
+	box.delay = box.delay - elapsed
+	if box.delay > 0 then return end
+	box:SetScript("OnUpdate", nil)
+
+	for _, shade in pairs(box.shades) do shade:Hide() end
+	for _, border in pairs(box.borders) do border:Hide() end
+	box.filtered = SEARCH_STRING:find("%S") ~= nil
+	if not box.filtered then return end
+
+	local current = AccountBank_GetCurrentTab() or 1
+	local owned, _, columns, perColumn = GetAccountBankInfo()
+	local results = {}
+	for tab = 1, owned or 0 do
+		local _, _, unlocked = GetAccountBankTabInfo(tab)
+		for slot = 1, (unlocked or columns) * perColumn do
+			if AccountBankSlotMatches(tab, slot, results) then
+				if box.borders[tab] then box.borders[tab]:Show() end
+				if tab ~= current then break end
+			elseif tab == current and box.shades[slot] then
+				box.shades[slot]:Show()
+			end
+		end
+	end
+
+	-- Item names may still be loading on the first visit to a tab.
+	if (not owned or results.pending) and box.retries > 0 then
+		box.retries = box.retries - 1
+		box.delay = 0.3
+		box:SetScript("OnUpdate", RefreshAccountBankSearch)
+	end
+end
+
+function B:QueueAccountBankSearch()
+	local box = B.AccountBankSearch
+	if not AccountBankFrame:IsShown() or (not box.filtered and not B:IsSearching()) then return end
+	-- Combine slot, tab and text updates into one pass after HoT finishes drawing.
+	box.delay, box.retries = 0, 5
+	box:SetScript("OnUpdate", RefreshAccountBankSearch)
+end
+
+function B:CreateAccountBankSearch()
+	if not (GetAccountBankInfo and GetAccountBankTabInfo and GetAccountBankItemInfo and AccountBank_GetCurrentTab) then return end
+	local box = CreateSearchBox(AccountBankFrame, "ElvUIAccountBankSearch")
+	B.AccountBankSearch = box
+	box:Point("TOPLEFT", AccountBankFrame, "TOPLEFT", 44, -22)
+	box:Width(155)
+	box.shades, box.borders = {}, {}
+
+	-- Leave HoT's item drag state, quality borders and selected-tab texture untouched.
+	for column = 1, ACCOUNT_BANK_COLUMNS or 7 do
+		for index = 1, ACCOUNT_BANK_SLOTS_PER_COLUMN or 14 do
+			local button = _G["AccountBankColumn"..column.."Button"..index]
+			if button then
+				-- HoT: the skin already draws icons on OVERLAY. Keep the shade above them.
+				local shade = CreateFrame("Frame", nil, button)
+				shade:SetAllPoints(button)
+				shade:SetFrameLevel(button:GetFrameLevel() + 1)
+				shade:EnableMouse(false)
+				local fill = shade:CreateTexture(nil, "OVERLAY")
+				fill:SetAllPoints()
+				fill:SetTexture(0, 0, 0, 0.72)
+				shade:Hide()
+				box.shades[button:GetID()] = shade
+			end
+		end
+	end
+	for tab = 1, ACCOUNT_BANK_TAB_BUTTONS or 6 do
+		local button = _G["AccountBankTab"..tab.."Button"]
+		if button then
+			local border = CreateFrame("Frame", nil, button)
+			border:SetOutside(button, 2, 2)
+			border:SetBackdrop({edgeFile = E.media.blankTex, edgeSize = 2 * E.mult})
+			border:SetBackdropBorderColor(1, 0.8, 0.1, 1)
+			border:Hide()
+			box.borders[tab] = border
+		end
+	end
+
+	AccountBankFrame:HookScript("OnShow", function()
+		box:SetText(B:IsSearching() and SEARCH_STRING or SEARCH)
+		B:QueueAccountBankSearch()
+	end)
+	AccountBankFrame:HookScript("OnHide", function()
+		box:SetScript("OnUpdate", nil)
+		box:ClearFocus()
+		if E.db.bags.clearSearchOnClose then B:ResetAndClear() end
+	end)
+	if AccountBankFrame_UpdateSlots then hooksecurefunc("AccountBankFrame_UpdateSlots", B.QueueAccountBankSearch) end
+	box:RegisterEvent("HOT_ACCOUNT_BANK_SLOTS_UPDATE")
+	box:RegisterEvent("HOT_ACCOUNT_BANK_TABS_UPDATE")
+	box:SetScript("OnEvent", B.QueueAccountBankSearch)
 end
 
 -- HoT: the account bank sits at the Bank Mover like the bank. Its skinned backdrop is inset 11 left,
@@ -2071,6 +2192,7 @@ function B:Initialize()
 			if B.BankFrame and not frame.fromBankFrame then B.BankFrame:Hide() end
 			B:PositionAccountBank(frame)
 		end)
+		B:CreateAccountBankSearch()
 	end
 	B:RegisterEvent("BANKFRAME_CLOSED", "CloseBank")
 	B:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
