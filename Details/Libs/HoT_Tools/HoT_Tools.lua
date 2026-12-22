@@ -106,14 +106,12 @@ function HoT_Tools:check_subclass_by_aura(player_name)
     local pname = player_name or UnitName("player")
     if not pname then return "TIMEWALKER" end
 
-    if GetUnitSubclass then
-        local unit = (pname == UnitName("player")) and "player" or pname
-        if UnitExists(unit) and UnitIsPlayer(unit) then
-            local token = ARCHETYPE_BY_ID[GetUnitSubclass(unit) or 0]
-            if token then
-                cache[pname] = token
-                return token
-            end
+    local unit = (pname == UnitName("player")) and "player" or pname
+    if UnitExists(unit) and UnitIsPlayer(unit) then
+        local token = ARCHETYPE_BY_ID[GetUnitSubclass(unit) or 0]
+        if token then
+            cache[pname] = token
+            return token
         end
     end
 

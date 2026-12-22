@@ -487,6 +487,7 @@ function historico:resetar()
 
 	--> limpa a tabela de escudos
 	_table_wipe (_detalhes.escudos)
+	_detalhes:WipeAbsorbCaches()
 
 	--> reinicia a time machine
 	timeMachine:Reiniciar()

@@ -1489,11 +1489,9 @@ function _detalhes:RestauraJanela (index, temp, load_only)
 		self.StatusBar.options = self.StatusBarSaved.options
 
 		-- HoT: the Gold plugin isn't installed on Hour of Twilight (no money); slots saved with it use their default
-		if (type (GetUnitSubclass) == "function") then
-			for _, side in ipairs ({"left", "center", "right"}) do
-				if (self.StatusBarSaved [side] == "DETAILS_STATUSBAR_PLUGIN_PGold") then
-					self.StatusBarSaved [side] = "NONE"
-				end
+		for _, side in ipairs ({"left", "center", "right"}) do
+			if (self.StatusBarSaved [side] == "DETAILS_STATUSBAR_PLUGIN_PGold") then
+				self.StatusBarSaved [side] = "NONE"
 			end
 		end
 

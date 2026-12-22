@@ -234,7 +234,7 @@ do
 		end
 
 		local step = 1
-		local max = 400000
+		local max = 470000
 
 		if (not load_frame) then
 			load_frame = CreateFrame ("Frame", "DetailsLoadSpellCache", UIParent)
@@ -298,7 +298,7 @@ do
 		local _string_sub = string.sub
 		local blizzGetSpellInfo = GetSpellInfo
 
-		for spellid = 1, 400000 do
+		for spellid = 1, 470000 do
 			local name, rank, icon = blizzGetSpellInfo (spellid)
 			if (name) then
 				local index = _string_lower (_string_sub (name, 1, 1))

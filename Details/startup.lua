@@ -272,6 +272,10 @@ function _G._detalhes:Start()
 			self.listener:RegisterEvent ("ACTIVE_TALENT_GROUP_CHANGED")
 			self.listener:RegisterEvent ("PLAYER_TALENT_UPDATE")
 
+			self.listener:RegisterEvent ("UNIT_ABSORB_AMOUNT_CHANGED")
+			self.listener:RegisterEvent ("UNIT_HEAL_ABSORB_AMOUNT_CHANGED")
+			self.listener:RegisterEvent ("HOT_ABSORB_LOG")
+
 			------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 			self.parser_frame:RegisterEvent ("COMBAT_LOG_EVENT_UNFILTERED")

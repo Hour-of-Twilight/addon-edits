@@ -43,12 +43,8 @@ local _tonumber = tonumber
 local _GetSpellInfo = _detalhes.getspellinfo --details api
 local escudo = _detalhes.escudos --details local
 local parser = _detalhes.parser --details local
-local absorb_spell_list = _detalhes.AbsorbSpells --details local
-local fire_ward_absorb_list = _detalhes.MageFireWardSpells
-local frost_ward_absorb_list = _detalhes.MageFrostWardSpells
-local shadow_ward_absorb_list = _detalhes.WarlockShadowWardSpells
-local ice_barrier_absorb_list = _detalhes.MageIceBarrierSpells
-local sacrifice_absorb_list = _detalhes.WarlockSacrificeSpells
+local last_cleu_time = time()
+local pending_raw_spellid, pending_raw_spelltype
 
 local cc_spell_list = DetailsFramework.CrowdControlSpells
 
@@ -117,7 +113,15 @@ local reflection_dispels = {} --active reflecting dispels
 local reflection_spellid = {
 	--> we can track which spell caused the reflection
 	--> this is used to credit this aura as the one doing the damage
-	[23920] = true, --warrior spell reflection
+	[23920] = true, -- warrior spell reflection
+	[24417] = true, -- Sheen of Zanza (consumable reflect)
+	[30003] = true, -- Sheen of Zanza (triggered reflect aura)
+	[30331] = true, -- Sheen of Zanza (permanent buff)
+	[90372] = true, -- Ignaeus' Blessing
+	[450044] = true, -- Anti-Magic Shield (reflect)
+	[451547] = true, -- Blood Ward
+	[451718] = true, -- Spell Reflection
+	[460797] = true, -- Spell Reflection
 }
 local reflection_dispelid = {
 	--> some dispels also reflect, and we can track them
@@ -165,10 +169,25 @@ local RAID_TARGET_FLAGS = {
 
 --> spellIds override
 local override_spellId = {
-	[27576] = 5374, --rogue mutilate
+	[27576] = 5374, -- rogue mutilate (rank 1)
+	[34415] = 34414, -- rogue mutilate (rank 2 OH -> MH)
+	[34417] = 34416, -- rogue mutilate (rank 3 OH -> MH)
+	[34418] = 34419, -- rogue mutilate (rank 4 OH -> MH)
+	[48661] = 48662, -- rogue mutilate (rank 5 OH -> MH)
+	[48664] = 48665, -- rogue mutilate (rank 6 OH -> MH)
 
 	[32175] = 17364, -- shaman Stormstrike(from Turkar on github)
 	[32176] = 17364, -- shaman Stormstrike
+
+	-- Hour of Twilight dual-wield mainhand/offhand merges
+	[96542] = 96541, -- Stormslash (MH)
+	[96543] = 96541, -- Stormslash (OH)
+	[96601] = 96600, -- Obliterate (MH)
+	[96602] = 96600, -- Obliterate (OH)
+	[96611] = 96610, -- Lingering Strike (MH)
+	[96612] = 96610, -- Lingering Strike (OH)
+	[96634] = 96633, -- Mana Seeking Strike (OH)
+	[96635] = 96633, -- Mana Seeking Strike (MH)
 }
 
 local bitfield_debuffs_ids = _detalhes.BitfieldSwapDebuffsIDs
@@ -385,6 +404,8 @@ local function check_boss(npcID)
 end
 
 function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid, spellname, spelltype, amount, overkill, school, resisted, blocked, absorbed, critical, glacing, crushing)
+	local raw_spellid = (token == "SWING_DAMAGE") and 0 or spellid
+	local raw_spelltype = spelltype or school
 ------------------------------------------------------------------------------------------------
 --> early checks and fixes
 	if who_serial == "" then
@@ -532,24 +553,12 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 		end
 	end
 
-	if absorbed and absorbed > 0 and alvo_name and escudo[alvo_name] and who_name then
-		parser:heal_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype)
-	end
-
 ------------------------------------------------------------------------------------------------
 --> check if need start an combat
-	if not _in_combat then
-		if not (_bit_band(who_flags, REACTION_FRIENDLY) ~= 0 and _bit_band(alvo_flags, REACTION_FRIENDLY) ~= 0) and (_bit_band(who_flags, AFFILIATION_GROUP) ~= 0 or _bit_band(who_flags, AFFILIATION_GROUP) ~= 0) then
-			_detalhes:EntrarEmCombate(who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags)
-			if _detalhes.encounter_table.id and _detalhes.encounter_table["start"] and _detalhes.announce_firsthit.enabled then
-				local link = spellid <= 10 and _GetSpellInfo(spellid) or GetSpellLink(spellid)
-				if _detalhes.WhoAggroTimer then
-					_detalhes.WhoAggroTimer:Cancel()
-				end
-				_detalhes.WhoAggroTimer = C_Timer.NewTicker(0.5, who_aggro, 1)
-				_detalhes.WhoAggroTimer.HitBy = "|cFFFFFF00First Hit|r: "..(link or "").." from "..(who_name or UNKNOWN)
-			end
-		end
+	parser:maybe_enter_combat(who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid)
+
+	if absorbed and absorbed > 0 and alvo_name and who_name then
+		parser:process_cleu_damage_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, raw_spelltype, raw_spellid, false)
 	end
 
 	--[[statistics]]-- _detalhes.statistics.damage_calls = _detalhes.statistics.damage_calls + 1
@@ -1011,15 +1020,23 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 
 	--function parser:swingmissed(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, missType, amountMissed)
 	function parser:swingmissed(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, missType, amountMissed) --, amountMissed, arg1
+		pending_raw_spellid = 0
+		pending_raw_spelltype = 1
 		return parser:missed(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, 1, "Corpo-a-Corpo", 00000001, missType, amountMissed) --, amountMissed, arg1
 	end
 
 	function parser:rangemissed(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid, spellname, spelltype, missType, amountMissed) --, amountMissed, arg1
+		pending_raw_spellid = spellid
+		pending_raw_spelltype = spelltype or 1
 		return parser:missed(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, 2, "Tiro-Automtico", 00000001, missType, amountMissed) --, amountMissed, arg1
 	end
 
 	-- ~miss
 	function parser:missed(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid, spellname, spelltype, missType, amountMissed, arg1, arg2, arg3)
+		local raw_spellid = pending_raw_spellid or spellid
+		local raw_spelltype = pending_raw_spelltype or spelltype
+		pending_raw_spellid = nil
+		pending_raw_spelltype = nil
 
 	------------------------------------------------------------------------------------------------
 	--> early checks and fixes
@@ -1033,6 +1050,10 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 			who_name = "[*] " .. spellname
 			who_flags = 0xa48
 			who_serial = ""
+		end
+
+		if missType == "ABSORB" and not _in_combat then
+			parser:maybe_enter_combat(who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid)
 		end
 
 	------------------------------------------------------------------------------------------------
@@ -1056,8 +1077,8 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 
 		este_jogador.last_event = _tempo
 
-		if missType == "ABSORB" and amountMissed and amountMissed > 0 and alvo_name and escudo[alvo_name] and who_name then
-			parser:heal_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, amountMissed, spelltype)
+		if missType == "ABSORB" and amountMissed and amountMissed > 0 and alvo_name and who_name then
+			parser:process_cleu_damage_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, amountMissed, raw_spelltype, raw_spellid, false)
 		end
 
 --[[
@@ -1245,152 +1266,999 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 	--> HEALING 	serach key: ~heal											|
 -----------------------------------------------------------------------------------------------------------------------------------------
 
-	-- https://github.com/TrinityCore/TrinityCore/blob/d81a9e5bc3b3e13b47332b3e7817bd0a0b228cbc/src/server/game/Spells/Auras/SpellAuraEffects.h#L313-L367
-	-- absorb order from trinitycore
-	local function AbsorbAuraOrderPred(a, b)
-
-		local spellA = a.spellid
-		local spellB = b.spellid
-
-		-- puts oldest absorb first if there is two with the same id.
-		if spellA == spellB then
-			return a.timestamp < b.timestamp
-		end
-
-		-- twin val'kyr light essence
-		if spellA == 65686 then
-			return true
-		end
-		if spellB == 65686 then
-			return false
-		end
-
-		-- twin val'kyr dark essence
-		if spellA == 65684 then
-			return true
-		end
-		if spellB == 65684 then
-			return false
-		end
-
-		--frost ward
-		if frost_ward_absorb_list[spellA] then
-			return true
-		end
-		if frost_ward_absorb_list[spellB] then
-			return false
-		end
-
-		-- fire ward
-		if fire_ward_absorb_list[spellA] then
-			return true
-		end
-		if fire_ward_absorb_list[spellB] then
-			return false
-		end
-
-		--shadow ward
-		if shadow_ward_absorb_list[spellA] then
-			return true
-		end
-		if shadow_ward_absorb_list[spellB] then
-			return false
-		end
-
-		-- sacred shield
-		if spellA == 58597 then
-			return true
-		end
-		if spellB == 58597 then
-			return false
-		end
-
-		--fell blossom
-		if spellA == 28527 then
-			return true
-		end
-		if spellB == 28527 then
-			return false
-		end
-
-		-- Divine Aegis
-		if spellA == 47753 then
-			return true
-		end
-		if spellB == 47753 then
-			return false
-		end
-
-		-- Ice Barrier
-		if ice_barrier_absorb_list[spellA] then
-			return true
-		end
-		if ice_barrier_absorb_list[spellB] then
-			return false
-		end
-
-		-- Warlock Sacrifice
-		if sacrifice_absorb_list[spellA] then
-			return true
-		end
-		if sacrifice_absorb_list[spellB] then
-			return false
-		end
-
-		-- sort oldest buffs to the top
-		return a.timestamp < b.timestamp
-	end
-
-	function parser:heal_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype)
-		local found_absorb
-
-		escudo[alvo_name] = escudo[alvo_name] or {}
-		for _, absorb in ipairs(escudo[alvo_name]) do
-			-- check if we have twin val'kyr light essence and we took fire damage
-			if absorb.spellid == 65686 then
-				if _bit_band(spelltype, 0x4) == spelltype then
-					-- honestly I don't think this should be tracked as healing by details, the healing meters would be flooded with useless info.
-					--found_absorb = absorb
-					--break
-					return
+	function parser:maybe_enter_combat(who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid)
+		if not _in_combat then
+			if who_flags and alvo_flags and not (_bit_band(who_flags, REACTION_FRIENDLY) ~= 0 and _bit_band(alvo_flags, REACTION_FRIENDLY) ~= 0) and (_bit_band(who_flags, AFFILIATION_GROUP) ~= 0 or _bit_band(alvo_flags, AFFILIATION_GROUP) ~= 0) then
+				_detalhes:EntrarEmCombate(who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags)
+				if _detalhes.encounter_table.id and _detalhes.encounter_table["start"] and _detalhes.announce_firsthit.enabled then
+					local link = spellid and spellid <= 10 and _GetSpellInfo(spellid) or (spellid and GetSpellLink(spellid))
+					if _detalhes.WhoAggroTimer then
+						_detalhes.WhoAggroTimer:Cancel()
+					end
+					_detalhes.WhoAggroTimer = C_Timer.NewTicker(0.5, who_aggro, 1)
+					_detalhes.WhoAggroTimer.HitBy = "|cFFFFFF00First Hit|r: "..(link or "").." from "..(who_name or UNKNOWN)
 				end
-			-- check if we have twin val'kyr dark essence and we took shadow damage
-			elseif absorb.spellid == 65684 then
-				if _bit_band(spelltype, 0x20) == spelltype then
-					-- see above
-					--found_absorb = absorb
-					--break
-					return
-				end
-			-- check if its a frost ward
-			elseif frost_ward_absorb_list[absorb.spellid] then
-				-- only pick if its frost damage
-				if (_bit_band(spelltype, 0x10) == spelltype) then
-					found_absorb = absorb
-					break -- exit since wards are priority
-				end
-			-- check if its a fire ward
-			elseif fire_ward_absorb_list[absorb.spellid] then
-				-- only pick if its fire damage
-				if (_bit_band(spelltype, 0x4) == spelltype) then
-					found_absorb = absorb
-					break -- exit since wards are priority
-				end
-			-- check if its a shadow ward
-			elseif shadow_ward_absorb_list[absorb.spellid] then
-				-- only pick if its shadow damage
-				if (_bit_band(spelltype, 0x20) == spelltype) then
-					found_absorb = absorb
-					break -- exit since wards are priority
-				end
-			else
-				found_absorb = absorb
-				break -- exit since this should be the oldest absorb added and not a ward
 			end
 		end
-		if found_absorb then
-			return parser:heal(token, time, found_absorb.serial, found_absorb.name, found_absorb.flags, alvo_serial, alvo_name, alvo_flags, found_absorb.spellid, found_absorb.spellname, nil, absorbed, 0, 0, nil, true)
-		end -- should we do something if it expected to absorb but couldn't?
+	end
+
+	do
+		local function init_hot_absorb_tracker()
+			local _UnitExists = UnitExists
+			local _UnitIsPlayer = UnitIsPlayer
+			local _UnitPlayerControlled = UnitPlayerControlled
+			local _UnitIsUnit = UnitIsUnit
+			local _UnitInParty = UnitInParty
+			local _UnitInRaid = UnitInRaid
+			local _UnitIsFriend = UnitIsFriend
+			local _UnitCanAttack = UnitCanAttack
+			local _time = time
+			local _IsAbsorbSpell = IsAbsorbSpell
+			local _UnitGetAbsorbAuras = UnitGetAbsorbAuras
+			local _bit_bor = bit.bor
+			local _math_min = math.min
+			local _math_max = math.max
+			local _math_abs = math.abs
+			local _tostring = tostring
+
+			local heal_escudo = _detalhes.heal_escudos
+			local ZERO_GUID = "0x0000000000000000"
+			local ALL_SCHOOLS_MASK = 0x7F
+			local DEFAULT_CASTER_FLAGS = 0xa48
+			local UNKNOWN_NAME = Loc["STRING_UNKNOW"] or "Unknown"
+
+			local guid_to_unit = {}
+			local guid_actor_cache = {}
+			local ignored_absorb_spells = {
+				[65686] = 0x4,  -- Twin Val'kyr Light Essence (Fire)
+				[65684] = 0x20, -- Twin Val'kyr Dark Essence (Shadow)
+			}
+			local ranged_auto_spells = {
+				[75] = true,   -- Auto Shot
+				[3018] = true, -- Shoot (Bow/Crossbow/Gun)
+				[5019] = true, -- Shoot (Wand)
+				[2764] = true, -- Throw
+			}
+			local EXTRA_UNITS = { "target", "focus", "mouseover", "targettarget", "boss1", "boss2", "boss3", "boss4", "arena1", "arena2", "arena3", "arena4" }
+
+			local pending_hot_logs = {}
+			local pending_cleu_absorbs = {}
+			local pending_cleanup = false
+			local next_prune_time = 0
+			local dmg_buf, heal_buf = {}, {}
+
+			local function norm_guid(guid)
+				if not guid or guid == "" or guid == ZERO_GUID then
+					return ""
+				end
+				return guid
+			end
+
+			local function get_target_key(serial, name)
+				local g = norm_guid(serial)
+				if g ~= "" then
+					return g
+				end
+				return name
+			end
+
+			local function get_parser_time()
+				local now = _time()
+				if last_cleu_time and _math_abs(now - last_cleu_time) <= 2 then
+					return last_cleu_time
+				end
+				return now
+			end
+
+			local function is_group_unit_token(unit)
+				return unit == "player" or unit == "pet"
+					or unit:find("^raid%d") or unit:find("^party%d")
+					or unit:find("^raidpet%d") or unit:find("^partypet%d")
+			end
+
+			local function seed_actor_cache(guid, name, flags)
+				guid = norm_guid(guid)
+				if guid == "" or not name then
+					return
+				end
+				local cached = guid_actor_cache[guid]
+				if cached then
+					if not cached.name then cached.name = name end
+					if not cached.flags and flags then cached.flags = flags end
+				else
+					guid_actor_cache[guid] = { name = name, flags = flags }
+				end
+			end
+
+			local function cache_unit_guid(unit)
+				if not unit then
+					return nil
+				end
+				local g = _UnitGUID(unit)
+				if g and g ~= "" and g ~= ZERO_GUID then
+					local cur = guid_to_unit[g]
+					if not cur or _UnitGUID(cur) ~= g or is_group_unit_token(unit) then
+						guid_to_unit[g] = unit
+					end
+					if not guid_actor_cache[g] then
+						local uname = _GetUnitName(unit, true)
+						if uname then
+							guid_actor_cache[g] = { name = uname }
+						end
+					end
+					return g
+				end
+				return nil
+			end
+
+			local function for_each_tracked_unit(visitor, targetGUID)
+				local function check_unit(u)
+					if visitor then
+						visitor(u)
+					elseif _UnitGUID(u) == targetGUID then
+						guid_to_unit[targetGUID] = u
+						return u
+					end
+				end
+
+				local res = check_unit("player") or check_unit("pet")
+				if res then return res end
+
+				if _IsInRaid() then
+					local n = _GetNumGroupMembers()
+					for i = 1, n do
+						res = check_unit("raid" .. i) or check_unit("raidpet" .. i)
+						if res then return res end
+					end
+				elseif _IsInGroup() then
+					local n = _GetNumGroupMembers()
+					for i = 1, n do
+						res = check_unit("party" .. i) or check_unit("partypet" .. i)
+						if res then return res end
+					end
+				end
+
+				for i = 1, #EXTRA_UNITS do
+					res = check_unit(EXTRA_UNITS[i])
+					if res then return res end
+				end
+				return nil
+			end
+
+			local function FindUnitByGUID(guid)
+				guid = norm_guid(guid)
+				if guid == "" then
+					return nil
+				end
+				local cached = guid_to_unit[guid]
+				if cached and _UnitGUID(cached) == guid then
+					return cached
+				end
+				return for_each_tracked_unit(nil, guid)
+			end
+
+			local function compute_unit_flags(unit)
+				local flags
+				if _UnitIsPlayer(unit) then
+					flags = 0x500 -- PLAYER | CONTROL_PLAYER
+				elseif _UnitPlayerControlled(unit) or unit == "pet" or unit:find("pet") then
+					flags = 0x1100 -- PET | CONTROL_PLAYER
+				else
+					flags = 0xA00 -- NPC | CONTROL_NPC
+				end
+
+				if _UnitIsUnit(unit, "player") or unit == "pet" then
+					flags = _bit_bor(flags, 0x1)
+				elseif _UnitInParty(unit) or unit:find("^partypet") then
+					flags = _bit_bor(flags, 0x2)
+				elseif _UnitInRaid(unit) or unit:find("^raidpet") then
+					flags = _bit_bor(flags, 0x4)
+				else
+					flags = _bit_bor(flags, 0x8)
+				end
+
+				if _UnitIsFriend("player", unit) then
+					return _bit_bor(flags, 0x10)
+				elseif _UnitCanAttack("player", unit) then
+					return _bit_bor(flags, 0x40)
+				end
+				return _bit_bor(flags, 0x20)
+			end
+
+			local function ResolveActorByGUID(guid, unitHint, fallbackName)
+				guid = norm_guid(guid)
+				if guid == "" then
+					return fallbackName, DEFAULT_CASTER_FLAGS
+				end
+
+				local entry = guid_actor_cache[guid]
+				local name = entry and entry.name
+				local flags = entry and entry.flags
+				if name and flags then
+					return name, flags
+				end
+
+				local actor = healing_cache[guid] or damage_cache[guid]
+				if actor then
+					name = name or actor.nome
+					flags = flags or actor.flag_original
+				end
+
+				if not name or not flags then
+					local unit = (unitHint and _UnitGUID(unitHint) == guid) and unitHint or FindUnitByGUID(guid)
+					if unit and _UnitExists(unit) then
+						name = name or _GetUnitName(unit, true)
+						flags = flags or compute_unit_flags(unit)
+					end
+				end
+
+				if name or flags then
+					guid_actor_cache[guid] = entry or {}
+					guid_actor_cache[guid].name = name or guid_actor_cache[guid].name
+					guid_actor_cache[guid].flags = flags or guid_actor_cache[guid].flags
+				end
+
+				return name or fallbackName, flags or DEFAULT_CASTER_FLAGS
+			end
+
+			local function is_in_my_party_or_self(guid)
+				guid = norm_guid(guid)
+				if guid == "" then
+					return false
+				end
+				if _UnitGUID("player") == guid or _UnitGUID("pet") == guid then
+					return true
+				end
+				if _IsInGroup() then
+					for i = 1, 4 do
+						if _UnitGUID("party" .. i) == guid or _UnitGUID("partypet" .. i) == guid then
+							return true
+						end
+					end
+				end
+				return false
+			end
+
+			local function find_shield(list, spellid, casterGUID, allowRemovedWindow, now, matched)
+				if not list then
+					return nil, nil
+				end
+				for i = 1, #list do
+					if not matched or not matched[i] then
+						local s = list[i]
+						if s.spellid == spellid and (s.serial == casterGUID or s.serial == "" or casterGUID == "") then
+							if not s.removedAt or (allowRemovedWindow and (now - s.removedAt <= 0.15)) then
+								return s, i
+							end
+						end
+					end
+				end
+			end
+
+			local function candidate_sort_pred(a, b)
+				local aDrop = (a.recentDrop or 0) > 0
+				local bDrop = (b.recentDrop or 0) > 0
+				if aDrop ~= bDrop then
+					return aDrop
+				end
+				if a.timestamp ~= b.timestamp then
+					return a.timestamp < b.timestamp
+				end
+				return (a.slotIndex or 999) < (b.slotIndex or 999)
+			end
+
+			local parser_absorb_frame = CreateFrame("Frame")
+			parser_absorb_frame:Hide()
+
+			local function ensure_absorb_timer_running()
+				if #pending_cleu_absorbs > 0 or #pending_hot_logs > 0 or pending_cleanup then
+					parser_absorb_frame:Show()
+				else
+					parser_absorb_frame:Hide()
+				end
+			end
+
+			local function schedule_absorb_cleanup(now)
+				if not pending_cleanup then
+					pending_cleanup = true
+					next_prune_time = (now or _GetTime()) + 0.15
+					parser_absorb_frame:Show()
+				end
+			end
+
+			local function prune_removed_table(tbl, now)
+				for targetKey, list in _pairs(tbl) do
+					for i = #list, 1, -1 do
+						local s = list[i]
+						if s.removedAt and (now - s.removedAt >= 0.15) then
+							_table_remove(list, i)
+						end
+					end
+					if #list == 0 then
+						tbl[targetKey] = nil
+					end
+				end
+			end
+
+			local function record_heal_denied(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, shieldSpellId, shieldSpellName, healSpellId, healerSerial, healerName, amount)
+				if (not _in_combat and not _in_resting_zone) or not amount or amount <= 0 or not alvo_name then
+					return
+				end
+
+				who_serial = norm_guid(who_serial)
+				who_flags = who_flags or DEFAULT_CASTER_FLAGS
+				if who_serial == "" and _bit_band(who_flags, OBJECT_TYPE_PETS) ~= 0 then
+					return
+				end
+
+				shieldSpellName = shieldSpellName or _GetSpellInfo(shieldSpellId) or ("Spell #" .. _tostring(shieldSpellId))
+				who_name = who_name or ("[*] " .. shieldSpellName)
+				alvo_serial = norm_guid(alvo_serial)
+				alvo_flags = alvo_flags or DEFAULT_CASTER_FLAGS
+				healerName = healerName or UNKNOWN_NAME
+
+				_current_heal_container.need_refresh = true
+
+				local este_jogador, meu_dono = healing_cache[who_serial]
+				if not este_jogador then
+					este_jogador, meu_dono, who_name = _current_heal_container:PegarCombatente(who_serial, who_name, who_flags, true)
+					if not meu_dono and who_flags and who_serial ~= "" then
+						healing_cache[who_serial] = este_jogador
+					end
+				end
+				if not este_jogador then
+					return
+				end
+
+				local jogador_alvo, alvo_dono = healing_cache[alvo_serial]
+				if not jogador_alvo then
+					jogador_alvo, alvo_dono, alvo_name = _current_heal_container:PegarCombatente(alvo_serial, alvo_name, alvo_flags, true)
+					if not alvo_dono and alvo_flags and alvo_serial ~= "" then
+						healing_cache[alvo_serial] = jogador_alvo
+					end
+				end
+
+				este_jogador.last_event = _tempo
+				este_jogador.totaldenied = este_jogador.totaldenied + amount
+
+				if not este_jogador.iniciar_hps then
+					este_jogador:Iniciar(true)
+					if este_jogador.end_time then
+						este_jogador.end_time = nil
+					else
+						este_jogador.start_time = _tempo
+					end
+				end
+
+				local spell = este_jogador.spells._ActorTable[shieldSpellId] or este_jogador.spells:PegaHabilidade(shieldSpellId, true, token or "SPELL_HEAL_ABSORBED")
+				return spell_heal_func(spell, alvo_serial, alvo_name, alvo_flags, amount, who_name, healSpellId or 0, "SPELL_HEAL_ABSORBED", healerName)
+			end
+
+			local function sync_absorb_kind(targetKey, aurasList, isHealKind, isEventSync, now)
+				local targetTable = isHealKind and heal_escudo or escudo
+				local list = targetTable[targetKey]
+				if not list then
+					if #aurasList == 0 then
+						return
+					end
+					list = {}
+					targetTable[targetKey] = list
+				end
+
+				local matched = {}
+				for i = 1, #aurasList do
+					local aura = aurasList[i]
+					local spellid = aura.spellId
+					local casterGUID = norm_guid(aura.casterGUID)
+					local schoolMask = (aura.schoolMask and aura.schoolMask ~= 0) and aura.schoolMask or ALL_SCHOOLS_MASK
+					local spellname = _GetSpellInfo(spellid) or ("Spell #" .. _tostring(spellid))
+					local foundEntry, foundIdx = find_shield(list, spellid, casterGUID, false, now, matched)
+					local newAmt = aura.amount or 0
+
+					if foundEntry then
+						matched[foundIdx] = true
+						foundEntry.fromAuraAPI = true
+						foundEntry.slotIndex = aura._slotIndex
+						foundEntry.schoolMask = schoolMask
+
+						if casterGUID ~= "" and foundEntry.serial == "" then
+							foundEntry.serial = casterGUID
+							foundEntry.name, foundEntry.flags = ResolveActorByGUID(casterGUID, aura.caster, "[*] " .. spellname)
+						elseif (not foundEntry.name or foundEntry.name:sub(1, 4) == "[*] ") and (casterGUID ~= "" or aura.caster) then
+							local cname, cflags = ResolveActorByGUID(casterGUID, aura.caster, foundEntry.name)
+							if cname then foundEntry.name = cname end
+							if cflags then foundEntry.flags = cflags end
+						end
+
+						if aura.maxAmount and aura.maxAmount > (foundEntry.maxAmount or 0) then
+							foundEntry.maxAmount = aura.maxAmount
+						end
+
+						if newAmt > 0 then
+							local prevServer = foundEntry.serverAmount
+							if (foundEntry.refreshedAt and isEventSync) or prevServer == nil or prevServer == 0 or newAmt > prevServer then
+								foundEntry.remaining = (prevServer == nil and not (foundEntry.refreshedAt and isEventSync) and foundEntry.remaining and foundEntry.remaining < newAmt) and foundEntry.remaining or newAmt
+								foundEntry.recentDrop = 0
+								foundEntry.unlimited = false
+								foundEntry.refreshedAt = nil
+							elseif newAmt < prevServer then
+								if foundEntry.remaining == nil then
+									foundEntry.remaining = newAmt
+								elseif foundEntry.remaining > newAmt then
+									foundEntry.recentDrop = (foundEntry.recentDrop or 0) + (foundEntry.remaining - newAmt)
+									foundEntry.recentDropTime = now
+								end
+							end
+							foundEntry.serverAmount = newAmt
+						elseif foundEntry.serverAmount and foundEntry.serverAmount > 0 then
+							if foundEntry.remaining and foundEntry.remaining > 0 then
+								foundEntry.recentDrop = (foundEntry.recentDrop or 0) + foundEntry.remaining
+								foundEntry.recentDropTime = now
+							else
+								foundEntry.remaining = 0
+							end
+							foundEntry.serverAmount = 0
+						end
+					else
+						local cname, cflags = ResolveActorByGUID(casterGUID, aura.caster, "[*] " .. spellname)
+						list[#list + 1] = {
+							timestamp = now,
+							name = cname,
+							serial = casterGUID,
+							flags = cflags,
+							spellid = spellid,
+							spellname = spellname,
+							schoolMask = schoolMask,
+							serverAmount = (newAmt > 0) and newAmt or nil,
+							remaining = (newAmt > 0) and newAmt or nil,
+							recentDrop = 0,
+							recentDropTime = 0,
+							maxAmount = aura.maxAmount or 0,
+							unlimited = false,
+							slotIndex = aura._slotIndex,
+							fromAuraAPI = true,
+						}
+						matched[#list] = true
+					end
+				end
+
+				for j = 1, #list do
+					local s = list[j]
+					if not matched[j] and s.fromAuraAPI and not s.removedAt then
+						if not s.appliedFromCLEU or (now - s.timestamp > 0.2) then
+							s.removedAt = now
+							schedule_absorb_cleanup(now)
+						end
+					end
+				end
+			end
+
+			local function sync_unit_absorb_auras(unit, isEventSync)
+				if not unit then
+					return
+				end
+				local guid = cache_unit_guid(unit)
+				if not guid then
+					return
+				end
+				local auras = _UnitGetAbsorbAuras(unit)
+				if not auras then
+					return
+				end
+				_table_wipe(dmg_buf)
+				_table_wipe(heal_buf)
+				for i = 1, #auras do
+					local entry = auras[i]
+					entry._slotIndex = i
+					if entry.isHealAbsorb then
+						heal_buf[#heal_buf + 1] = entry
+					else
+						dmg_buf[#dmg_buf + 1] = entry
+					end
+				end
+				local now = _GetTime()
+				sync_absorb_kind(guid, dmg_buf, false, isEventSync, now)
+				sync_absorb_kind(guid, heal_buf, true, isEventSync, now)
+			end
+
+			local function is_shield_used(s, used_shields, used_shield_keys)
+				if used_shields and used_shields[s] then
+					return true
+				end
+				if used_shield_keys then
+					return used_shield_keys[s.spellid .. ":" .. (s.serial or "")] == true
+				end
+				return false
+			end
+
+			local function mark_used_shield(p, shieldEntry, shieldKey)
+				if shieldEntry then
+					p.usedShields = p.usedShields or {}
+					p.usedShields[shieldEntry] = true
+				elseif shieldKey then
+					p.usedShieldKeys = p.usedShieldKeys or {}
+					p.usedShieldKeys[shieldKey] = true
+				end
+			end
+
+			local function match_and_update_hot_shield(targetList, shieldSpellId, shieldCasterGUID, remaining, now)
+				local s = find_shield(targetList, shieldSpellId, shieldCasterGUID, true, now)
+				if not s then
+					return nil
+				end
+				if remaining == -1 then
+					s.unlimited = true
+				elseif remaining and remaining >= 0 then
+					s.serverAmount = remaining
+					s.remaining = remaining
+					s.recentDrop = 0
+					if remaining == 0 and not s.removedAt then
+						s.removedAt = now
+						schedule_absorb_cleanup(now)
+					end
+				end
+				return s
+			end
+
+			local function attribute_cleu_absorb(p)
+				if not _recording_healing or (not _in_combat and not _in_resting_zone) then
+					return
+				end
+				local absorbed = p.remaining
+				if not absorbed or absorbed <= 0 then
+					return
+				end
+
+				local targetKey = get_target_key(p.alvo_serial, p.alvo_name)
+				local targetTable = p.isHealAbsorb and heal_escudo or escudo
+				local list = targetTable[targetKey]
+				if (not list or #list == 0) and p.victimGUID ~= "" then
+					local unit = FindUnitByGUID(p.victimGUID)
+					if unit then
+						sync_unit_absorb_auras(unit, false)
+						list = targetTable[targetKey]
+					end
+				end
+				if not list or #list == 0 then
+					return
+				end
+
+				local now = _GetTime()
+				local spelltype = p.spelltype
+				local used_shields = p.usedShields
+				local used_shield_keys = p.usedShieldKeys
+				local candidates = {}
+
+				for i = 1, #list do
+					local s = list[i]
+					if not (s.removedAt and (now - s.removedAt > 0.15)) and not is_shield_used(s, used_shields, used_shield_keys) then
+						if s.recentDrop and s.recentDrop > 0 and (now - (s.recentDropTime or 0) > 0.25) then
+							s.recentDrop = 0
+							if s.serverAmount ~= nil then
+								s.remaining = s.serverAmount
+							end
+						end
+						if s.unlimited or s.remaining == nil or s.remaining > 0 or (s.recentDrop or 0) > 0 then
+							local mask = s.schoolMask or ALL_SCHOOLS_MASK
+							if not spelltype or spelltype == 0 or _bit_band(spelltype, mask) ~= 0 then
+								candidates[#candidates + 1] = s
+							end
+						end
+					end
+				end
+
+				if #candidates == 0 then
+					return
+				elseif #candidates > 1 then
+					_table_sort(candidates, candidate_sort_pred)
+				end
+
+				for i = 1, #candidates do
+					if absorbed <= 0 then
+						break
+					end
+					local s = candidates[i]
+					local ignoredMask = ignored_absorb_spells[s.spellid]
+					if ignoredMask and (not spelltype or spelltype == 0 or _bit_band(spelltype, ignoredMask) ~= 0) then
+						return
+					end
+
+					local take
+					if s.unlimited or s.remaining == nil then
+						take = absorbed
+					else
+						local cap = (s.recentDrop and s.recentDrop > s.remaining) and s.recentDrop or s.remaining
+						take = _math_min(absorbed, cap)
+					end
+
+					if take > 0 then
+						if s.serial and s.serial ~= "" and (not s.name or s.name:sub(1, 4) == "[*] ") then
+							local rname, rflags = ResolveActorByGUID(s.serial, nil, s.name)
+							if rname then s.name = rname end
+							if rflags then s.flags = rflags end
+						end
+
+						absorbed = absorbed - take
+						if s.recentDrop and s.recentDrop > 0 then
+							s.recentDrop = _math_max(0, s.recentDrop - take)
+						end
+						if not s.unlimited and s.remaining ~= nil then
+							s.remaining = _math_max(0, s.remaining - take)
+							if s.remaining == 0 and not s.removedAt then
+								s.removedAt = now
+								schedule_absorb_cleanup(now)
+							end
+						end
+
+						if p.isHealAbsorb then
+							record_heal_denied(p.token, p.time, s.serial, s.name, s.flags, p.alvo_serial, p.alvo_name, p.alvo_flags, s.spellid, s.spellname, p.raw_spellid, p.who_serial, p.who_name, take)
+						else
+							parser:heal(p.token, p.time, s.serial, s.name, s.flags or DEFAULT_CASTER_FLAGS, p.alvo_serial, p.alvo_name, p.alvo_flags, s.spellid, s.spellname, nil, take, 0, 0, nil, true)
+						end
+					end
+				end
+			end
+
+			local function matches_hot_log(entry, victimGUID, attackerGUID, rawSpellId, isHealAbsorb, isEnv, isRangedAuto)
+				if entry.isHealAbsorb ~= isHealAbsorb or entry.victimGUID ~= victimGUID then
+					return false
+				end
+				if isEnv then
+					return (entry.attackerGUID == "" or entry.attackerGUID == victimGUID) and entry.spellId == 0
+				end
+				if entry.attackerGUID ~= attackerGUID then
+					return false
+				end
+				return entry.spellId == rawSpellId or (isRangedAuto and entry.spellId == 0)
+			end
+
+			local function has_potential_party_shield(targetKey, spelltype, isHealAbsorb, used_shields, used_shield_keys)
+				local list = (isHealAbsorb and heal_escudo or escudo)[targetKey]
+				if not list or #list == 0 then
+					return false
+				end
+				local now = _GetTime()
+				for i = 1, #list do
+					local s = list[i]
+					if not (s.removedAt and (now - s.removedAt > 0.15)) and not is_shield_used(s, used_shields, used_shield_keys) then
+						if s.unlimited or s.remaining == nil or s.remaining > 0 or (s.recentDrop or 0) > 0 then
+							local mask = s.schoolMask or ALL_SCHOOLS_MASK
+							if (not spelltype or spelltype == 0 or _bit_band(spelltype, mask) ~= 0) and is_in_my_party_or_self(s.serial) then
+								return true
+							end
+						end
+					end
+				end
+				return false
+			end
+
+			local function log_hot_entry(entry)
+				if entry.logged or entry.skipLog or (not _in_combat and not _in_resting_zone) then
+					return
+				end
+				local victimName, victimFlags = ResolveActorByGUID(entry.victimGUID, entry.victimUnit, nil)
+				if not victimName then
+					return
+				end
+				entry.logged = true
+
+				local shieldSpellName = _GetSpellInfo(entry.shieldSpellId) or ("Spell #" .. _tostring(entry.shieldSpellId))
+				local casterName, casterFlags = ResolveActorByGUID(entry.shieldCasterGUID, nil, "[*] " .. shieldSpellName)
+				local cleuTime = entry.cleuTime or get_parser_time()
+
+				if entry.isHealAbsorb then
+					local healerName = ResolveActorByGUID(entry.attackerGUID, nil, UNKNOWN_NAME)
+					record_heal_denied("HOT_ABSORB_LOG", cleuTime, entry.shieldCasterGUID, casterName, casterFlags, entry.victimGUID, victimName, victimFlags, entry.shieldSpellId, shieldSpellName, entry.spellId, entry.attackerGUID, healerName, entry.origAmount)
+				else
+					parser:heal("HOT_ABSORB_LOG", cleuTime, entry.shieldCasterGUID, casterName, casterFlags, entry.victimGUID, victimName, victimFlags, entry.shieldSpellId, shieldSpellName, nil, entry.origAmount, 0, 0, nil, true)
+				end
+			end
+
+			local function handle_cleu_absorb(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype, raw_spellid, isEnv, isHealAbsorb)
+				if not _recording_healing or not absorbed or absorbed <= 0 or not alvo_name then
+					return
+				end
+
+				seed_actor_cache(who_serial, who_name, who_flags)
+				seed_actor_cache(alvo_serial, alvo_name, alvo_flags)
+
+				local victimGUID = norm_guid(alvo_serial)
+				local attackerGUID = norm_guid(who_serial)
+				local targetKey = get_target_key(alvo_serial, alvo_name)
+				local isRangedAuto = (not isHealAbsorb) and (not isEnv) and ranged_auto_spells[raw_spellid or 0] or false
+
+				local p = {
+					token = token,
+					time = cleuTime,
+					who_serial = who_serial,
+					who_name = who_name,
+					who_flags = who_flags,
+					alvo_serial = alvo_serial,
+					alvo_name = alvo_name,
+					alvo_flags = alvo_flags,
+					spelltype = spelltype,
+					raw_spellid = raw_spellid or 0,
+					isEnv = isEnv and true or false,
+					isHealAbsorb = isHealAbsorb,
+					isRangedAuto = isRangedAuto,
+					victimGUID = victimGUID,
+					attackerGUID = attackerGUID,
+					remaining = absorbed,
+					flushAt = _GetTime() + 0.05,
+				}
+
+				if #pending_hot_logs > 0 and victimGUID ~= "" then
+					local i = 1
+					while i <= #pending_hot_logs and p.remaining > 0 do
+						local entry = pending_hot_logs[i]
+						if matches_hot_log(entry, victimGUID, attackerGUID, p.raw_spellid, isHealAbsorb, p.isEnv, isRangedAuto) then
+							log_hot_entry(entry)
+							mark_used_shield(p, entry.shieldRef, entry.shieldKey)
+							local take = _math_min(p.remaining, entry.amount)
+							p.remaining = p.remaining - take
+							entry.amount = entry.amount - take
+							if entry.amount <= 0 then
+								_table_remove(pending_hot_logs, i)
+							else
+								i = i + 1
+							end
+						else
+							i = i + 1
+						end
+					end
+				end
+
+				if p.remaining <= 0 then
+					ensure_absorb_timer_running()
+					return
+				end
+
+				local targetTable = isHealAbsorb and heal_escudo or escudo
+				if (not targetTable[targetKey] or #targetTable[targetKey] == 0) and victimGUID ~= "" then
+					local unit = FindUnitByGUID(victimGUID)
+					if unit then
+						sync_unit_absorb_auras(unit, false)
+					end
+				end
+
+				if victimGUID ~= "" and has_potential_party_shield(targetKey, spelltype, isHealAbsorb, p.usedShields, p.usedShieldKeys) then
+					pending_cleu_absorbs[#pending_cleu_absorbs + 1] = p
+				else
+					attribute_cleu_absorb(p)
+				end
+				ensure_absorb_timer_running()
+			end
+
+			local function flush_queues(now, forceAll, targetGUID)
+				local i = 1
+				while i <= #pending_cleu_absorbs do
+					local p = pending_cleu_absorbs[i]
+					if (forceAll and (not targetGUID or p.victimGUID == targetGUID)) or (not forceAll and now >= p.flushAt) then
+						_table_remove(pending_cleu_absorbs, i)
+						if p.remaining > 0 then
+							attribute_cleu_absorb(p)
+						end
+					else
+						i = i + 1
+					end
+				end
+
+				i = 1
+				while i <= #pending_hot_logs do
+					local h = pending_hot_logs[i]
+					if forceAll and (not targetGUID or h.victimGUID == targetGUID) then
+						log_hot_entry(h)
+						_table_remove(pending_hot_logs, i)
+					else
+						if not h.logged and not h.skipLog and (now - h.time >= 0.05) and (_in_combat or _in_resting_zone) then
+							log_hot_entry(h)
+						end
+						if now - h.time >= 0.25 then
+							_table_remove(pending_hot_logs, i)
+						else
+							i = i + 1
+						end
+					end
+				end
+			end
+
+			parser_absorb_frame:SetScript("OnUpdate", function()
+				local now = _GetTime()
+				flush_queues(now, false, nil)
+				if pending_cleanup and now >= next_prune_time then
+					pending_cleanup = false
+					prune_removed_table(escudo, now)
+					prune_removed_table(heal_escudo, now)
+				end
+				ensure_absorb_timer_running()
+			end)
+
+			function parser:FlushPendingAbsorbs(target_serial)
+				flush_queues(_GetTime(), true, target_serial and norm_guid(target_serial) or nil)
+				ensure_absorb_timer_running()
+			end
+
+			function parser:process_cleu_damage_absorb(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype, raw_spellid, isEnv)
+				return handle_cleu_absorb(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype, raw_spellid, isEnv, false)
+			end
+
+			function parser:process_cleu_heal_absorb(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype, raw_spellid)
+				return handle_cleu_absorb(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype, raw_spellid, false, true)
+			end
+
+			function parser:heal_absorb(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype)
+				return handle_cleu_absorb(token, cleuTime, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype, 0, false, false)
+			end
+
+			local function upsert_cleu_aura(targetTable, targetKey, who_serial, who_name, who_flags, spellid, spellname, isRefresh, now)
+				local list = targetTable[targetKey]
+				if not list then
+					list = {}
+					targetTable[targetKey] = list
+				end
+				local casterGUID = norm_guid(who_serial)
+				local found = find_shield(list, spellid, casterGUID, false, now)
+				if found then
+					found.timestamp = now
+					found.serial = casterGUID
+					found.name = who_name
+					found.flags = who_flags
+					found.spellname = spellname
+					found.appliedFromCLEU = true
+					if isRefresh then
+						found.unlimited = false
+						found.recentDrop = 0
+						found.remaining = nil
+						found.refreshedAt = now
+					end
+				else
+					list[#list + 1] = {
+						timestamp = now,
+						name = who_name,
+						serial = casterGUID,
+						flags = who_flags,
+						spellid = spellid,
+						spellname = spellname,
+						schoolMask = ALL_SCHOOLS_MASK,
+						serverAmount = nil,
+						remaining = nil,
+						recentDrop = 0,
+						recentDropTime = 0,
+						maxAmount = 0,
+						unlimited = false,
+						appliedFromCLEU = true,
+					}
+				end
+			end
+
+			function parser:handle_shield_aura(who_serial, who_name, who_flags, alvo_serial, alvo_name, spellid, spellname, mode)
+				local isDmgAbsorb, isHealAbsorb = _IsAbsorbSpell(spellid)
+				if not isDmgAbsorb and not isHealAbsorb then
+					return
+				end
+				local targetKey = get_target_key(alvo_serial, alvo_name)
+				if not targetKey then
+					return
+				end
+				local now = _GetTime()
+				local casterGUID = norm_guid(who_serial)
+				for pass = 1, 2 do
+					if (pass == 1 and isDmgAbsorb) or (pass == 2 and isHealAbsorb) then
+						local targetTable = (pass == 2) and heal_escudo or escudo
+						if mode == "remove" then
+							local s = find_shield(targetTable[targetKey], spellid, casterGUID, false, now)
+							if s then
+								s.removedAt = now
+								schedule_absorb_cleanup(now)
+							end
+						else
+							upsert_cleu_aura(targetTable, targetKey, who_serial, who_name, who_flags, spellid, spellname, mode == "refresh", now)
+						end
+					end
+				end
+				if mode ~= "remove" then
+					local unit = FindUnitByGUID(alvo_serial)
+					if unit then
+						sync_unit_absorb_auras(unit, false)
+					end
+				end
+			end
+
+			function _detalhes.parser_functions:UNIT_ABSORB_AMOUNT_CHANGED(unit)
+				sync_unit_absorb_auras(unit, true)
+			end
+
+			function _detalhes.parser_functions:UNIT_HEAL_ABSORB_AMOUNT_CHANGED(unit)
+				sync_unit_absorb_auras(unit, true)
+			end
+
+			function _detalhes.parser_functions:HOT_ABSORB_LOG(attackerGUID, victimGUID, spellId, shieldCasterGUID, shieldSpellId, amount, remaining, isHealAbsorb)
+				if not _recording_healing or not amount or amount <= 0 or not victimGUID or not shieldSpellId then
+					return
+				end
+
+				attackerGUID = norm_guid(attackerGUID)
+				victimGUID = norm_guid(victimGUID)
+				if victimGUID == "" then
+					return
+				end
+				shieldCasterGUID = norm_guid(shieldCasterGUID)
+				isHealAbsorb = isHealAbsorb and true or false
+				spellId = spellId or 0
+
+				local now = _GetTime()
+				local cleuTime = get_parser_time()
+				local victimUnit = FindUnitByGUID(victimGUID)
+				local targetTable = isHealAbsorb and heal_escudo or escudo
+				local shieldEntry = match_and_update_hot_shield(targetTable[victimGUID], shieldSpellId, shieldCasterGUID, remaining, now)
+				if not shieldEntry and victimUnit then
+					sync_unit_absorb_auras(victimUnit, false)
+					shieldEntry = match_and_update_hot_shield(targetTable[victimGUID], shieldSpellId, shieldCasterGUID, remaining, now)
+				end
+
+				local entry = {
+					attackerGUID = attackerGUID,
+					victimGUID = victimGUID,
+					victimUnit = victimUnit,
+					spellId = spellId,
+					shieldCasterGUID = shieldCasterGUID,
+					shieldSpellId = shieldSpellId,
+					amount = amount,
+					origAmount = amount,
+					remaining = remaining,
+					isHealAbsorb = isHealAbsorb,
+					time = now,
+					cleuTime = cleuTime,
+					logged = false,
+					skipLog = (not isHealAbsorb) and (ignored_absorb_spells[shieldSpellId] ~= nil),
+					shieldRef = shieldEntry,
+					shieldKey = (not shieldEntry) and (shieldSpellId .. ":" .. shieldCasterGUID) or nil,
+				}
+
+				log_hot_entry(entry)
+
+				if #pending_cleu_absorbs > 0 then
+					local i = 1
+					while i <= #pending_cleu_absorbs and entry.amount > 0 do
+						local p = pending_cleu_absorbs[i]
+						if matches_hot_log(entry, p.victimGUID, p.attackerGUID, p.raw_spellid, p.isHealAbsorb, p.isEnv, p.isRangedAuto) then
+							log_hot_entry(entry)
+							mark_used_shield(p, shieldEntry, entry.shieldKey)
+							local take = _math_min(p.remaining, entry.amount)
+							p.remaining = p.remaining - take
+							entry.amount = entry.amount - take
+							if p.remaining <= 0 then
+								_table_remove(pending_cleu_absorbs, i)
+							else
+								i = i + 1
+							end
+						else
+							i = i + 1
+						end
+					end
+				end
+
+				if entry.amount > 0 or not entry.logged then
+					pending_hot_logs[#pending_hot_logs + 1] = entry
+				end
+				ensure_absorb_timer_running()
+			end
+
+			function _detalhes:ScanAllUnitsAbsorbs()
+				for_each_tracked_unit(sync_unit_absorb_auras)
+			end
+
+			function _detalhes:WipeAbsorbCaches()
+				_table_wipe(heal_escudo)
+				_table_wipe(guid_actor_cache)
+				_table_wipe(guid_to_unit)
+				_table_wipe(pending_hot_logs)
+				_table_wipe(pending_cleu_absorbs)
+				pending_cleanup = false
+				parser_absorb_frame:Hide()
+			end
+		end
+		init_hot_absorb_tracker()
 	end
 
 	function parser:heal(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid, spellname, spelltype, amount, overhealing, absorbed, critical, is_shield)
@@ -1424,8 +2292,13 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 			return
 		end
 
+		local raw_spellid = spellid
 		if(is_using_spellId_override) then
 			spellid = override_spellId[spellid] or spellid
+		end
+
+		if(not is_shield and absorbed and absorbed > 0) then
+			parser:process_cleu_heal_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, spelltype, raw_spellid)
 		end
 
 		--[[statistics]]-- _detalhes.statistics.heal_calls = _detalhes.statistics.heal_calls + 1
@@ -1709,21 +2582,7 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 	------------------------------------------------------------------------------------------------
 		--> healing done absorbs
 		-- this needs to be outside buff / debuffs for boss mechanics which absorb damage.
-		if(absorb_spell_list[spellid]) then
-			escudo[alvo_name] = escudo[alvo_name] or {}
-
-			-- create absorb data
-			local absorb = {}
-			absorb.timestamp = time
-			absorb.name = who_name
-			absorb.serial = who_serial
-			absorb.flags = who_flags
-			absorb.spellid = spellid
-			absorb.spellname = spellname
-			-- insert absorb at the end of the absorb stack
-			_table_insert(escudo[alvo_name], absorb)
-			_table_sort(escudo[alvo_name], AbsorbAuraOrderPred)
-		end
+		parser:handle_shield_aura(who_serial, who_name, who_flags, alvo_serial, alvo_name, spellid, spellname, "apply")
 
 		if(tipo == "BUFF") then
 			------------------------------------------------------------------------------------------------
@@ -1943,34 +2802,7 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 	------------------------------------------------------------------------------------------------
 		--> healing done(shields)
 		-- this needs to be outside buff / debuffs for boss mechanics which absorb damage.
-		if(absorb_spell_list[spellid]) then
-			escudo[alvo_name] = escudo[alvo_name] or {}
-
-			-- refresh absorb if it's already applied by this player
-			local found = false
-			for _, applied_absorb in ipairs(escudo[alvo_name]) do
-
-				if applied_absorb.spellid == spellid and applied_absorb.serial == who_serial then
-					applied_absorb.timestamp = time
-					found = true
-					break
-				end
-			end
-
-			-- create absorb data (this absorb was probably caused out of combat)
-			if not found then
-				local absorb = {}
-				absorb.timestamp = time
-				absorb.name = who_name
-				absorb.serial = who_serial
-				absorb.flags = who_flags
-				absorb.spellid = spellid
-				absorb.spellname = spellname
-				-- insert absorb at the end of the absorb stack
-				_table_insert(escudo[alvo_name], absorb)
-				_table_sort(escudo[alvo_name], AbsorbAuraOrderPred)
-			end
-		end
+		parser:handle_shield_aura(who_serial, who_name, who_flags, alvo_serial, alvo_name, spellid, spellname, "refresh")
 
 		if (tipo == "BUFF") then
 
@@ -2072,22 +2904,6 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 		end
 	end
 
-	function parser:unbuff_shield(alvo_name, who_serial, spellid)
-		escudo[alvo_name] = escudo[alvo_name] or {}
-		local index
-		for i, applied_absorb in ipairs(escudo[alvo_name]) do
-			if applied_absorb.serial == who_serial and applied_absorb.spellid == spellid then
-				index = i
-				break
-			end
-		end
-
-		if index then
-			_table_remove(escudo[alvo_name], index)
-			_table_sort(escudo[alvo_name], AbsorbAuraOrderPred)
-		end
-	end
-
 	function parser:unbuff(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid, spellname, spellschool, tipo, amount)
 
 	------------------------------------------------------------------------------------------------
@@ -2095,17 +2911,7 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 	------------------------------------------------------------------------------------------------
 		--> healing done(shields)
 		-- this needs to be outside buff / debuffs for boss mechanics which absorb damage.
-		if absorb_spell_list[spellid] then
-			escudo[alvo_name] = escudo[alvo_name] or {}
-			-- locate buff
-			for _, applied_absorb in ipairs(escudo[alvo_name]) do
-				if applied_absorb.serial == who_serial and applied_absorb.spellid == spellid then
-					-- schedule removal of shield buff since absorbed damage is sent after unbuff is called.
-					C_Timer.After(0.1, function() parser:unbuff_shield(alvo_name, who_serial, spellid) end)
-					break
-				end
-			end
-		end
+		parser:handle_shield_aura(who_serial, nil, nil, alvo_serial, alvo_name, spellid, spellname, "remove")
 
 		if(tipo == "BUFF") then
 
@@ -3266,6 +4072,8 @@ local energy_types = {
 				--> objeto da morte
 				local esta_morte = {}
 
+				parser:FlushPendingAbsorbs(alvo_serial)
+
 				--> add events
 				local t = last_events_cache[alvo_name]
 				if(not t) then
@@ -3372,8 +4180,8 @@ local energy_types = {
 			spelid = 8
 		end
 
-		if absorbed and absorbed > 0 and alvo_name and escudo[alvo_name] and who_name then
-			parser:heal_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, 0)
+		if absorbed and absorbed > 0 and alvo_name and who_name then
+			parser:process_cleu_damage_absorb(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, absorbed, school or 0, 0, true)
 		end
 
 		return parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spelid or 1, env_type, 00000003, amount, -1, 1) --> localize-me
@@ -3865,6 +4673,7 @@ function _detalhes:Check_ZONE_CHANGED_NEW_AREA(...)
 end
 
 function _detalhes.parser_functions:PLAYER_ENTERING_WORLD(...)
+	_detalhes:ScanAllUnitsAbsorbs()
 	return _detalhes.parser_functions:ZONE_CHANGED_NEW_AREA(...)
 end
 
@@ -4598,6 +5407,7 @@ end)
 -- ~parserstart ~startparser
 
 function _detalhes.OnParserEvent(_, _, time, token, who_serial, who_name, who_flags, target_serial, target_name, target_flags, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12)
+	last_cleu_time = time
 	local funcao = token_list[token]
 	if funcao then
 		return funcao(nil, token, time, who_serial, who_name, who_flags, target_serial, target_name, target_flags, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12)
