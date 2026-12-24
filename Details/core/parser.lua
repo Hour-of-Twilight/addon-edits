@@ -1148,7 +1148,7 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 			end
 	------------------------------------------------------------------------------------------------
 	--> spell reflection
-		elseif missType == "REFLECT" and reflection_auras[alvo_serial] then
+		elseif missType == "REFLECT" and (reflection_auras[alvo_serial] or (alvo_flags and _bit_band(alvo_flags, OBJECT_TYPE_PLAYER) ~= 0)) then
 			--> a reflect event and we have the reflecting aura data
 			if reflection_damage[who_serial] and reflection_damage[who_serial][spellid] and time - reflection_damage[who_serial][spellid].time > 3.5 and (not reflection_debuffs[who_serial] or (reflection_debuffs[who_serial] and not reflection_debuffs[who_serial][spellid])) then
 				--> here we check if we have to filter old damage data
@@ -1166,6 +1166,18 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 			end
 			local damage = reflection_damage[who_serial] and reflection_damage[who_serial][spellid]
 			local reflection = reflection_auras[alvo_serial]
+			if not reflection then
+				--> passive reflects (Spellbreaker's Shield) never show an aura, so credit the player who reflected
+				local reflect_name = _GetSpellInfo(23920)
+				reflection = {
+					who_serial = alvo_serial,
+					who_name = alvo_name,
+					who_flags = alvo_flags,
+					spellid = 23920,
+					spellname = reflect_name,
+					spelltype = 1,
+				}
+			end
 			if damage then
 				--> damage ocurred first, so we have its data
 				local amount = reflection_damage[who_serial][spellid].amount
