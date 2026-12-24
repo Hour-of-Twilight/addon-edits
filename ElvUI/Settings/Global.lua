@@ -182,6 +182,19 @@ G.unitframe = {
 			},
 			friendlySpells = {
 				[3411] = true, -- Intervene (25 yards)
+				[48443] = true, -- Regrowth (40 yards)
+				[50464] = true, -- Nourish (40 yards)
+				[48441] = true, -- Rejuvenation (40 yards)
+				[48451] = true, -- Lifebloom (40 yards)
+				[53252] = true, -- Wild Growth (40 yards)
+				[48068] = true, -- Renew (40 yards)
+				[48120] = true, -- Binding Heal (40 yards)
+				[48825] = true, -- Holy Shock (40 yards)
+				[48089] = true, -- Circle of Healing (40 yards)
+				[48072] = true, -- Prayer of Healing (40 yards)
+				[48782] = true, -- Holy Light (40 yards)
+				[48071] = true, -- Flash Heal (40 yards)
+				[48785] = true, -- Flash of Light (40 yards)
 			},
 			resSpells = {},
 			petSpells = {},
