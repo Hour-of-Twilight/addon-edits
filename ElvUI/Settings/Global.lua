@@ -187,6 +187,9 @@ G.unitframe = {
 				[48441] = true, -- Rejuvenation (40 yards)
 				[48451] = true, -- Lifebloom (40 yards)
 				[53252] = true, -- Wild Growth (40 yards)
+				[18562] = true, -- Swiftmend (40 yards)
+				[55459] = true, -- Chain Heal (40 yards)
+				[61301] = true, -- Riptide (40 yards)
 				[48068] = true, -- Renew (40 yards)
 				[48120] = true, -- Binding Heal (40 yards)
 				[48825] = true, -- Holy Shock (40 yards)
@@ -195,8 +198,19 @@ G.unitframe = {
 				[48782] = true, -- Holy Light (40 yards)
 				[48071] = true, -- Flash Heal (40 yards)
 				[48785] = true, -- Flash of Light (40 yards)
+				[48113] = true, -- Prayer of Mending (40 yards)
+				[96700] = true, -- Rekindling Ember (40 yards)
+				[96707] = true, -- Rising Pyre (40 yards)
+				[96708] = true, -- Cinder Seed (40 yards)
+				[96701] = true, -- Cindermend (40 yards)
+				[4987] = true, -- Cleanse (40 yards)
+				[51886] = true, -- Cleanse Spirit (40 yards)
+				[988] = true, -- Dispel Magic (40 yards)
 			},
-			resSpells = {},
+			resSpells = {
+				[48950] = true, -- Redemption (30 yards)
+				[48477] = true, -- Rebirth (30 yards)
+			},
 			petSpells = {},
 		}
 	}
