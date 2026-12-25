@@ -1,0 +1,7 @@
+<Bindings>
+	<Binding name="CLICK GemRecyclerNextButton:LeftButton" header="GEMRECYCLER">
+	</Binding>
+	<Binding name="GEMRECYCLER_TOGGLE">
+		GemRecycler_Toggle()
+	</Binding>
+</Bindings>
