@@ -18,6 +18,8 @@ local BLIP_TEX_COORDS = {
 	["WARLOCK"] = {0, 0.125, 0.25, 0.5},
 	["DRUID"] = {0.25, 0.375, 0.25, 0.5}
 }
+-- HoT: the blip art has no Timewalker or archetype icon, they use the Druid one
+setmetatable(BLIP_TEX_COORDS, {__index = function(t) return t.DRUID end})
 
 local BLIP_RAID_Y_OFFSET = 0.5
 
