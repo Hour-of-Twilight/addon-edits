@@ -144,6 +144,7 @@ local OBJECT_TYPE_ENEMY		= 0x00000040
 local OBJECT_TYPE_PLAYER	= 0x00000400
 local OBJECT_TYPE_PETS		= 0x00003000
 local OBJECT_TYPE_GUARDIAN	= 0x00002000
+local SUMMONER_MAY_BE_GROUP	= 0x00004007
 local OBJECT_CONTROL_NPC	= 0x00000200
 local AFFILIATION_GROUP		= 0x00000007
 local REACTION_FRIENDLY		= 0x00000010
@@ -1227,6 +1228,8 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 -----------------------------------------------------------------------------------------------------------------------------------------
 	--> SUMMON 	serach key: ~summon										|
 -----------------------------------------------------------------------------------------------------------------------------------------
+	local summon_owner_retried = {}
+
 	function parser:summon(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid, spellName)
 
 		--[[statistics]]-- _detalhes.statistics.pets_summons = _detalhes.statistics.pets_summons + 1
@@ -1253,6 +1256,23 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 		local alvo_pet = container_pets[alvo_serial]
 		if(alvo_pet) then
 			who_name, who_serial, who_flags = alvo_pet[1], alvo_pet[2], alvo_pet[3]
+		end
+
+		if(not who_flags or _bit_band(who_flags, OBJECT_TYPE_PLAYER) == 0) then
+			local owner_name, owner_serial, owner_flags = _detalhes.tabela_pets:FindOwnerFromClient(alvo_serial)
+			if(not owner_name) then
+				owner_name, owner_serial, owner_flags = _detalhes.tabela_pets:FindOwnerFromClient(who_serial)
+			end
+			if(owner_name) then
+				who_name, who_serial, who_flags = owner_name, owner_serial, owner_flags
+			elseif(alvo_serial and not summon_owner_retried[alvo_serial] and who_flags and _bit_band(who_flags, SUMMONER_MAY_BE_GROUP) ~= 0) then
+				summon_owner_retried[alvo_serial] = true
+				C_Timer.After(0.1, function()
+					parser:summon(token, time, who_serial, who_name, who_flags, alvo_serial, alvo_name, alvo_flags, spellid, spellName)
+					summon_owner_retried[alvo_serial] = nil
+				end)
+				return
+			end
 		end
 
 		--> pet summoned another pet, but the pet was summoned first

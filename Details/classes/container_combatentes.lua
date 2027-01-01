@@ -416,6 +416,15 @@
 			return
 		end
 
+		local ownerName, ownerGuid, ownerFlags = _detalhes.tabela_pets:FindOwnerFromClient (serial)
+		if (ownerName) then
+			_detalhes.tabela_pets:Adicionar (serial, nome, flag, ownerGuid, ownerName, ownerFlags)
+			local nome_dele, dono_nome, dono_serial, dono_flag = _detalhes.tabela_pets:PegaDono (serial, nome, flag)
+			if (nome_dele and dono_nome) then
+				return nome_dele, self:PegarCombatente (dono_serial, dono_nome, dono_flag, true)
+			end
+		end
+
 		pet_tooltip_frame:SetOwner (WorldFrame, "ANCHOR_NONE")
 		pet_tooltip_frame:SetHyperlink ("unit:" .. serial or "")
 

@@ -10,6 +10,7 @@ local _GetUnitName = GetUnitName
 local _IsInRaid = IsInRaid
 local _IsInGroup = IsInGroup
 local _GetNumGroupMembers = GetNumGroupMembers
+local _UnitOwnerGUID = UnitOwnerGUID
 
 -- lua locals
 local _setmetatable = setmetatable
@@ -126,6 +127,47 @@ function container_pets:PegaDono (pet_serial, pet_nome, pet_flags)
 	--> no pode encontrar o dono do pet, coloca-lo na ignore
 
 	return
+end
+
+local function group_member_by_guid (guid)
+	if (guid == _UnitGUID ("player")) then
+		if (_IsInGroup() or _IsInRaid()) then
+			return _detalhes.playername, 0x00000417
+		end
+		return _detalhes.playername, 0x00000411
+	end
+
+	local prefix = _IsInRaid() and "raid" or (_IsInGroup() and "party")
+	if (not prefix) then
+		return
+	end
+
+	for i = 1, _GetNumGroupMembers() do
+		local unit = prefix .. i
+		if (_UnitGUID (unit) == guid) then
+			local nome, realm = _UnitName (unit)
+			if (realm and realm ~= "") then
+				nome = nome .. "-" .. realm
+			end
+			return nome, 0x00000417
+		end
+	end
+end
+
+function container_pets:FindOwnerFromClient (pet_serial)
+	if (not _UnitOwnerGUID or not pet_serial or pet_serial == "") then
+		return
+	end
+
+	local owner_serial = _UnitOwnerGUID (pet_serial)
+	if (not owner_serial) then
+		return
+	end
+
+	local owner_name, owner_flags = group_member_by_guid (owner_serial)
+	if (owner_name) then
+		return owner_name, owner_serial, owner_flags
+	end
 end
 
 function container_pets:Unpet (...)
