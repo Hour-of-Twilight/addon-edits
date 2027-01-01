@@ -1,0 +1,9 @@
+## Interface: 30300
+## Title: HoT Market
+## Notes: Trade items and gems with other HoT Market players.
+## Version: 1.1
+## Author: Phil and OpenAI Codex
+## SavedVariables: HoTMarketKnownArtifacts, HoTMarketKnownPrismaticGems
+## SavedVariablesPerCharacter: HoTMarketOffer, HoTMarketHideButton, HoTMarketScalePercent
+Market.lua
+Options.lua
