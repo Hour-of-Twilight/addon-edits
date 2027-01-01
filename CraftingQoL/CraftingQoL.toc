@@ -1,0 +1,16 @@
+## Interface: 30300
+## Title: CraftingQoL
+## Notes: Crafting quality of life for Hour of Twilight. Gear Forge Extended: a self-filling scrapper that scraps 36 at once, favourite items, and your last catalysts put back after each craft. Gem Recycler: recycle gems one key press at a time, and a bigger Jewelcrafting window with your gem research.
+## Version: 1.3
+## X-Credits: Gear Forge Extended by an unknown author; Gem Recycler by Christopher; merged as CraftingQoL in 1.3
+## SavedVariablesPerCharacter: GearForgeExtendedDB, GemRecyclerCharDB
+
+Items.lua
+Favourites.lua
+Scrapper.lua
+Forge.lua
+
+Gems\GemRecycler.lua
+Gems\New.lua
+Gems\JewelWindow.lua
+Gems\Info.lua

@@ -202,3 +202,11 @@ addons:
     hotMcp: 0.4.4
     folders:
       - HoT_StatWeights
+
+  - id: craftingqol
+    name: CraftingQoL
+    summary: Gear Forge Extended and Gem Recycler in one addon - a faster scrapper, favourite items, catalysts remembered, gem recycling and a bigger Jewelcrafting window.
+    website: https://github.com/Hour-of-Twilight/addon-edits
+    mainFolder: CraftingQoL
+    folders:
+      - CraftingQoL
