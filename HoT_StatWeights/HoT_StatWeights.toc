@@ -1,5 +1,7 @@
 ## Interface: 30300
 ## Title: HoT Stat Weights
+## Version: 1.0
+## Author: Phil and OpenAI Codex
 ## Notes: Shows stat roll positions and the overall roll from live item tooltips.
 ## SavedVariablesPerCharacter: HoTBuildWeights
 HoT_StatWeights.lua
